@@ -27,6 +27,7 @@
       --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
       --tag-bg: #fee2e2;
       --tag-text: #991b1b;
+      --topbar-h: 64px;
     }
 
     [data-theme="dark"] {
@@ -76,9 +77,10 @@
       border-bottom: 1px solid var(--border-color);
       padding: 0.75rem 1.5rem;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0.5rem 1rem;
       box-shadow: var(--shadow-sm);
     }
 
@@ -86,6 +88,12 @@
       display: flex;
       align-items: center;
       gap: 0.75rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .brand > div {
+      min-width: 0;
     }
 
     .brand-badge {
@@ -96,12 +104,16 @@
       border-radius: 6px;
       font-size: 0.85rem;
       letter-spacing: 0.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .brand-title {
       font-size: 1.05rem;
       font-weight: 700;
       color: var(--text-primary);
+      line-height: 1.35;
+      overflow-wrap: break-word;
     }
 
     .brand-sub {
@@ -114,6 +126,7 @@
       display: flex;
       align-items: center;
       gap: 0.75rem;
+      min-width: 0;
     }
 
     .search-box {
@@ -124,6 +137,7 @@
       color: var(--text-primary);
       font-size: 0.9rem;
       width: 240px;
+      min-width: 0;
       outline: none;
       transition: border-color 0.2s;
     }
@@ -160,7 +174,7 @@
       display: flex;
       max-width: 1440px;
       margin: 0 auto;
-      min-height: calc(100vh - 64px);
+      min-height: calc(100vh - var(--topbar-h));
     }
 
     .sidebar {
@@ -169,10 +183,43 @@
       background-color: var(--bg-sidebar);
       border-right: 1px solid var(--border-color);
       padding: 1.25rem 1rem;
-      height: calc(100vh - 64px);
+      height: calc(100vh - var(--topbar-h));
       position: sticky;
-      top: 64px;
+      top: var(--topbar-h);
       overflow-y: auto;
+    }
+
+    .sidebar-close {
+      display: none;
+      position: absolute;
+      top: 0.7rem;
+      right: 0.7rem;
+      width: 2rem;
+      height: 2rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .sidebar-close:hover {
+      color: var(--accent-dark);
+      border-color: var(--accent);
+    }
+
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+      z-index: 1100;
     }
 
     .sidebar-section-title {
@@ -227,7 +274,7 @@
 
     .lesson-block {
       margin-bottom: 2.75rem;
-      scroll-margin-top: 84px;
+      scroll-margin-top: calc(var(--topbar-h) + 20px);
     }
 
     .lesson-header {
@@ -382,31 +429,177 @@
       border-radius: 6px;
       cursor: pointer;
       font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Responsive: tablet & mobile ---------- */
+    @media (max-width: 1100px) {
+      .brand-sub {
+        display: none;
+      }
     }
 
     @media (max-width: 900px) {
+      .topbar {
+        padding: 0.55rem 0.85rem;
+        row-gap: 0.5rem;
+      }
+
+      .brand {
+        flex: 1 1 100%;
+        gap: 0.55rem;
+      }
+
+      .brand-title {
+        font-size: 0.95rem;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+
+      .topbar-controls {
+        flex: 1 1 100%;
+        gap: 0.5rem;
+      }
+
+      .search-box {
+        flex: 1 1 auto;
+        width: auto;
+      }
+
+      .theme-toggle-btn {
+        flex: 0 0 auto;
+        padding: 0.45rem 0.65rem;
+      }
+
+      .theme-toggle-btn #themeLabel {
+        display: none;
+      }
+
       .mobile-menu-btn {
         display: inline-block;
       }
+
+      /* Sidebar becomes a full-height drawer */
       .sidebar {
         position: fixed;
-        left: -300px;
-        top: 60px;
-        z-index: 999;
-        transition: left 0.25s ease;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(86vw, 320px);
+        height: 100vh;
+        height: 100dvh;
+        padding: 3.25rem 1rem 1.5rem;
+        z-index: 1200;
+        transform: translateX(-102%);
+        transition: transform 0.25s ease;
+        overflow-y: auto;
+        overscroll-behavior: contain;
         box-shadow: var(--shadow-md);
       }
+
       .sidebar.open {
-        left: 0;
+        transform: translateX(0);
       }
+
+      .sidebar-close {
+        display: inline-flex;
+      }
+
+      .sidebar-backdrop.show {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      body.nav-open {
+        overflow: hidden;
+      }
+
       .main-content {
-        padding: 1.25rem 1rem;
+        padding: 1.1rem 0.9rem 3rem;
+        max-width: 100%;
       }
-      .search-box {
-        width: 150px;
+
+      .part-banner {
+        font-size: 0.98rem;
+        padding: 0.7rem 0.95rem;
+        margin: 1.5rem 0 1rem;
       }
-      .brand-sub {
+
+      .lesson-block {
+        margin-bottom: 2rem;
+      }
+
+      .lesson-header {
+        flex-wrap: wrap;
+        gap: 0.35rem 0.6rem;
+      }
+
+      .lesson-header h2 {
+        font-size: 1.08rem;
+        line-height: 1.45;
+      }
+
+      .card-top {
+        padding: 0.8rem 0.95rem;
+      }
+
+      .card-body {
+        padding: 0.95rem;
+      }
+
+      .examples-list {
+        padding: 0.65rem 0.8rem;
+      }
+
+      .ex-ja {
+        font-size: 0.95rem;
+        line-height: 1.55;
+      }
+
+      .ex-vi {
+        font-size: 0.86rem;
+        line-height: 1.5;
+      }
+    }
+
+    @media (min-width: 901px) {
+      .sidebar-backdrop {
         display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .brand-badge {
+        font-size: 0.72rem;
+        padding: 0.25rem 0.5rem;
+      }
+
+      .brand-title {
+        font-size: 0.88rem;
+      }
+
+      .pattern-title {
+        font-size: 1.02rem;
+      }
+
+      .meaning-vi {
+        font-size: 0.95rem;
+      }
+
+      .box-conn,
+      .box-note {
+        font-size: 0.86rem;
+        padding: 0.55rem 0.75rem;
+      }
+
+      .grammar-card {
+        border-radius: 10px;
+      }
+
+      .lesson-count {
+        font-size: 0.72rem;
       }
     }
   </style>
@@ -414,7 +607,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <button class="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Menu">☰</button>
+      <button class="mobile-menu-btn" id="menuBtn" onclick="toggleSidebar()" aria-label="Mở menu bài học" aria-controls="sidebar" aria-expanded="false">☰</button>
       <span class="brand-badge">JLPT N2</span>
       <div>
         <div class="brand-title">新完全マスター文法 — 第1部 文の文法1</div>
@@ -432,37 +625,40 @@
   </header>
 
   <div class="layout">
-    <nav class="sidebar" id="sidebar">
+    <nav class="sidebar" id="sidebar" aria-label="Danh sách bài học">
+      <button class="sidebar-close" onclick="closeSidebar()" aria-label="Đóng menu">✕</button>
       <div class="sidebar-section-title">I. ことがらを説明する ☆ (Diễn tả sự việc khách quan)</div>
-      <a class="nav-link" href="#lesson-1" onclick="document.getElementById('sidebar').classList.remove('open')">第1課：～とき・～直後に (Khi / Ngay sau khi)</a>
-      <a class="nav-link" href="#lesson-2" onclick="document.getElementById('sidebar').classList.remove('open')">第2課：～している（進行中）(Đang diễn ra / Biến đổi)</a>
-      <a class="nav-link" href="#lesson-3" onclick="document.getElementById('sidebar').classList.remove('open')">第3課：～後で (Sau khi)</a>
-      <a class="nav-link" href="#lesson-4" onclick="document.getElementById('sidebar').classList.remove('open')">第4課：範囲の始まりと終わり・その間 (Phạm vi đầu - cuối & Khoảng giữa)</a>
-      <a class="nav-link" href="#lesson-5" onclick="document.getElementById('sidebar').classList.remove('open')">第5課：～だけ (Giới hạn / Chỉ riêng)</a>
-      <a class="nav-link" href="#lesson-6" onclick="document.getElementById('sidebar').classList.remove('open')">第6課：～だけではなく・それに加えて (Không chỉ ~ mà còn ~)</a>
-      <a class="nav-link" href="#lesson-7" onclick="document.getElementById('sidebar').classList.remove('open')">第7課：～について・～を相手にして (Về ~ / Hướng tới đối tượng ~)</a>
-      <a class="nav-link" href="#lesson-8" onclick="document.getElementById('sidebar').classList.remove('open')">第8課：～を基準にして (Lấy ~ làm cơ sở / tiêu chuẩn)</a>
-      <a class="nav-link" href="#lesson-9" onclick="document.getElementById('sidebar').classList.remove('open')">第9課：～に関連して・～に対応して (Liên quan & Tương ứng với sự biến đổi)</a>
-      <a class="nav-link" href="#lesson-10" onclick="document.getElementById('sidebar').classList.remove('open')">第10課：～や～など (Liệt kê ví dụ)</a>
+      <a class="nav-link" href="#lesson-1" onclick="closeSidebar()">第1課：～とき・～直後に (Khi / Ngay sau khi)</a>
+      <a class="nav-link" href="#lesson-2" onclick="closeSidebar()">第2課：～している（進行中）(Đang diễn ra / Biến đổi)</a>
+      <a class="nav-link" href="#lesson-3" onclick="closeSidebar()">第3課：～後で (Sau khi)</a>
+      <a class="nav-link" href="#lesson-4" onclick="closeSidebar()">第4課：範囲の始まりと終わり・その間 (Phạm vi đầu - cuối & Khoảng giữa)</a>
+      <a class="nav-link" href="#lesson-5" onclick="closeSidebar()">第5課：～だけ (Giới hạn / Chỉ riêng)</a>
+      <a class="nav-link" href="#lesson-6" onclick="closeSidebar()">第6課：～だけではなく・それに加えて (Không chỉ ~ mà còn ~)</a>
+      <a class="nav-link" href="#lesson-7" onclick="closeSidebar()">第7課：～について・～を相手にして (Về ~ / Hướng tới đối tượng ~)</a>
+      <a class="nav-link" href="#lesson-8" onclick="closeSidebar()">第8課：～を基準にして (Lấy ~ làm cơ sở / tiêu chuẩn)</a>
+      <a class="nav-link" href="#lesson-9" onclick="closeSidebar()">第9課：～に関連して・～に対応して (Liên quan & Tương ứng với sự biến đổi)</a>
+      <a class="nav-link" href="#lesson-10" onclick="closeSidebar()">第10課：～や～など (Liệt kê ví dụ)</a>
       <div class="sidebar-section-title">II. 主観を含めて説明する ☆☆ (Diễn tả có lồng ghép chủ quan)</div>
-      <a class="nav-link" href="#lesson-11" onclick="document.getElementById('sidebar').classList.remove('open')">第11課：～に関係なく・無視して (Bất kể / Phớt lờ)</a>
-      <a class="nav-link" href="#lesson-12" onclick="document.getElementById('sidebar').classList.remove('open')">第12課：強く否定する・強く否定しない (Phủ định mạnh & Phủ định một phần)</a>
-      <a class="nav-link" href="#lesson-13" onclick="document.getElementById('sidebar').classList.remove('open')">第13課：～（話題）は (Đưa ra chủ đề / Định nghĩa / Nhấn mạnh)</a>
-      <a class="nav-link" href="#lesson-14" onclick="document.getElementById('sidebar').classList.remove('open')">第14課：～けれど (Nghịch tiếp / Mặc dù ~ nhưng ~)</a>
-      <a class="nav-link" href="#lesson-15" onclick="document.getElementById('sidebar').classList.remove('open')">第15課：もしそうなら・たとえそうでも (Giả định & Nhượng bộ)</a>
-      <a class="nav-link" href="#lesson-16" onclick="document.getElementById('sidebar').classList.remove('open')">第16課：～だから（理由）－１ (Nguyên nhân / Lý do - Phần 1)</a>
-      <a class="nav-link" href="#lesson-17" onclick="document.getElementById('sidebar').classList.remove('open')">第17課：～だから（理由）－２ (Nguyên nhân / Lý do - Phần 2)</a>
-      <a class="nav-link" href="#lesson-18" onclick="document.getElementById('sidebar').classList.remove('open')">第18課：～できない・困難だ・～できる (Khó khăn / Không thể / Có thể)</a>
-      <a class="nav-link" href="#lesson-19" onclick="document.getElementById('sidebar').classList.remove('open')">第19課：～を見て評価すると・～の立場で評価すると (Đánh giá theo tiêu chuẩn / lập trường)</a>
-      <a class="nav-link" href="#lesson-20" onclick="document.getElementById('sidebar').classList.remove('open')">第20課：結果はどうなったか (Kết quả diễn biến ra sao)</a>
-      <a class="nav-link" href="#lesson-21" onclick="document.getElementById('sidebar').classList.remove('open')">第21課：強く言う・軽く言う (Nhấn mạnh mức độ cao / thấp)</a>
+      <a class="nav-link" href="#lesson-11" onclick="closeSidebar()">第11課：～に関係なく・無視して (Bất kể / Phớt lờ)</a>
+      <a class="nav-link" href="#lesson-12" onclick="closeSidebar()">第12課：強く否定する・強く否定しない (Phủ định mạnh & Phủ định một phần)</a>
+      <a class="nav-link" href="#lesson-13" onclick="closeSidebar()">第13課：～（話題）は (Đưa ra chủ đề / Định nghĩa / Nhấn mạnh)</a>
+      <a class="nav-link" href="#lesson-14" onclick="closeSidebar()">第14課：～けれど (Nghịch tiếp / Mặc dù ~ nhưng ~)</a>
+      <a class="nav-link" href="#lesson-15" onclick="closeSidebar()">第15課：もしそうなら・たとえそうでも (Giả định & Nhượng bộ)</a>
+      <a class="nav-link" href="#lesson-16" onclick="closeSidebar()">第16課：～だから（理由）－１ (Nguyên nhân / Lý do - Phần 1)</a>
+      <a class="nav-link" href="#lesson-17" onclick="closeSidebar()">第17課：～だから（理由）－２ (Nguyên nhân / Lý do - Phần 2)</a>
+      <a class="nav-link" href="#lesson-18" onclick="closeSidebar()">第18課：～できない・困難だ・～できる (Khó khăn / Không thể / Có thể)</a>
+      <a class="nav-link" href="#lesson-19" onclick="closeSidebar()">第19課：～を見て評価すると・～の立場で評価すると (Đánh giá theo tiêu chuẩn / lập trường)</a>
+      <a class="nav-link" href="#lesson-20" onclick="closeSidebar()">第20課：結果はどうなったか (Kết quả diễn biến ra sao)</a>
+      <a class="nav-link" href="#lesson-21" onclick="closeSidebar()">第21課：強く言う・軽く言う (Nhấn mạnh mức độ cao / thấp)</a>
       <div class="sidebar-section-title">III. 主観を述べる ☆☆☆ (Bày tỏ chủ quan của người nói)</div>
-      <a class="nav-link" href="#lesson-22" onclick="document.getElementById('sidebar').classList.remove('open')">第22課：～だろうと思う (Suy đoán / Phán đoán chủ quan)</a>
-      <a class="nav-link" href="#lesson-23" onclick="document.getElementById('sidebar').classList.remove('open')">第23課：感想を言う・主張する (Nêu cảm tưởng / Khẳng định chủ trương)</a>
-      <a class="nav-link" href="#lesson-24" onclick="document.getElementById('sidebar').classList.remove('open')">第24課：提案する・意志を表す (Đề xuất / Bày tỏ ý chí)</a>
-      <a class="nav-link" href="#lesson-25" onclick="document.getElementById('sidebar').classList.remove('open')">第25課：強くそう感じる・思いが強いられる (Cảm xúc mãnh liệt / Bắt buộc phải làm)</a>
-      <a class="nav-link" href="#lesson-26" onclick="document.getElementById('sidebar').classList.remove('open')">第26課：願う・感動する (Mong ước / Cảm động)</a>
+      <a class="nav-link" href="#lesson-22" onclick="closeSidebar()">第22課：～だろうと思う (Suy đoán / Phán đoán chủ quan)</a>
+      <a class="nav-link" href="#lesson-23" onclick="closeSidebar()">第23課：感想を言う・主張する (Nêu cảm tưởng / Khẳng định chủ trương)</a>
+      <a class="nav-link" href="#lesson-24" onclick="closeSidebar()">第24課：提案する・意志を表す (Đề xuất / Bày tỏ ý chí)</a>
+      <a class="nav-link" href="#lesson-25" onclick="closeSidebar()">第25課：強くそう感じる・思いが強いられる (Cảm xúc mãnh liệt / Bắt buộc phải làm)</a>
+      <a class="nav-link" href="#lesson-26" onclick="closeSidebar()">第26課：願う・感動する (Mong ước / Cảm động)</a>
     </nav>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()" aria-hidden="true"></div>
 
     <main class="main-content" id="mainContent">
       <div class="part-banner">I. ことがらを説明する ☆ (Diễn tả sự việc khách quan)</div>
@@ -4608,6 +4804,52 @@
         applyTheme('dark');
       }
     })();
+
+    /* Keep --topbar-h in sync with the real header height (wraps on some widths) */
+    (function syncTopbarHeight() {
+      const header = document.querySelector('.topbar');
+      function apply() {
+        document.documentElement.style.setProperty('--topbar-h', Math.round(header.getBoundingClientRect().height) + 'px');
+      }
+      apply();
+      window.addEventListener('resize', apply);
+      window.addEventListener('load', apply);
+    })();
+
+    /* ---------- Mobile drawer ---------- */
+    function openSidebar() {
+      document.getElementById('sidebar').classList.add('open');
+      document.getElementById('sidebarBackdrop').classList.add('show');
+      document.body.classList.add('nav-open');
+      document.getElementById('menuBtn').setAttribute('aria-expanded', 'true');
+    }
+
+    function closeSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('open')) return;
+      sidebar.classList.remove('open');
+      document.getElementById('sidebarBackdrop').classList.remove('show');
+      document.body.classList.remove('nav-open');
+      document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleSidebar() {
+      if (document.getElementById('sidebar').classList.contains('open')) {
+        closeSidebar();
+      } else {
+        openSidebar();
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeSidebar();
+    });
+
+    if (window.matchMedia) {
+      window.matchMedia('(min-width: 901px)').addEventListener('change', function (e) {
+        if (e.matches) closeSidebar();
+      });
+    }
 
     function filterGrammar() {
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
