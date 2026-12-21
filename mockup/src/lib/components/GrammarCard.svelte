@@ -1,6 +1,13 @@
 <script lang="ts">
+  import {
+    CornerDownRight,
+    Languages,
+    Link,
+    ListChecks,
+    TriangleExclamationPoint,
+  } from '@lucide/svelte';
   import type { GrammarPattern } from '$lib/types';
-  import { circledNumber, parseInline } from '$lib/utils';
+  import { parseInline } from '$lib/utils';
 
   let {
     pattern,
@@ -41,43 +48,37 @@
     <div class="card-body">
       <div class="meaning-row">
         <div class="meaning-ja" lang="ja">
-          <span class="meaning-arrow" aria-hidden="true">⇒</span>
-          {pattern.meaningJa}
+          <Languages size={15} strokeWidth={2} class="meaning-icon" aria-hidden="true" />
+          <span>{pattern.meaningJa}</span>
         </div>
         <div class="meaning-vi">{pattern.meaningVi}</div>
       </div>
 
-      <div class="box-conn">
-        <span class="box-label">
-          <span aria-hidden="true">🔗</span>
-          Cách nối:
-        </span>
-        <span class="font-jp-sans" lang="ja">{pattern.connection}</span>
-      </div>
-
-      <div class="box-note">
-        <span class="box-label">
-          <span aria-hidden="true">⚠️</span>
-          <strong>Lưu ý sử dụng:</strong>
-        </span>
-        <span>
-          {#each parseInline(pattern.note) as seg}{#if seg.strong}<strong>{seg.text}</strong>{:else}{seg.text}{/if}{/each}
-        </span>
-      </div>
-
       {#if pattern.examples.length}
+        <div class="examples-head">
+          <span class="examples-title">
+            <ListChecks size={14} strokeWidth={2.2} aria-hidden="true" />
+            Ví dụ
+          </span>
+          <span class="examples-count">{pattern.examples.length} câu</span>
+        </div>
         <ol class="examples-list">
           {#each pattern.examples as ex, ei}
             <li class="example-item">
-              <span class="ex-no" aria-hidden="true">{circledNumber(ei)}</span>
+              <span class="ex-no" aria-hidden="true">{ei + 1}</span>
               <div class="min-w-0 flex-1">
                 <p class="ex-ja" lang="ja">
                   {#each parseInline(ex.ja) as seg}{#if seg.strong}<strong>{seg.text}</strong>{:else}{seg.text}{/if}{/each}
                 </p>
                 {#if ex.vi}
                   <p class="ex-vi">
-                    <span class="ex-arrow" aria-hidden="true">→</span>
-                    {ex.vi}
+                    <CornerDownRight
+                      size={13}
+                      strokeWidth={2.2}
+                      class="ex-arrow"
+                      aria-hidden="true"
+                    />
+                    <span>{ex.vi}</span>
                   </p>
                 {/if}
               </div>
@@ -85,6 +86,28 @@
           {/each}
         </ol>
       {/if}
+
+      <div class="box-conn">
+        <div class="box-head">
+          <span class="box-icon" aria-hidden="true">
+            <Link size={15} strokeWidth={2.2} />
+          </span>
+          <span class="box-label">Cách nối</span>
+        </div>
+        <p class="box-text font-jp-sans" lang="ja">{pattern.connection}</p>
+      </div>
+
+      <div class="box-note">
+        <div class="box-head">
+          <span class="box-icon" aria-hidden="true">
+            <TriangleExclamationPoint size={15} strokeWidth={2.2} />
+          </span>
+          <span class="box-label">Lưu ý sử dụng</span>
+        </div>
+        <p class="box-text">
+          {#each parseInline(pattern.note) as seg}{#if seg.strong}<strong>{seg.text}</strong>{:else}{seg.text}{/if}{/each}
+        </p>
+      </div>
     </div>
   </article>
 </div>
