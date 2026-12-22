@@ -1,8 +1,17 @@
 <script lang="ts">
-  import { ArrowDown, BookOpen, GraduationCap, Layers, Quote, Search } from '@lucide/svelte';
+  import {
+    ArrowDown,
+    BookOpen,
+    GraduationCap,
+    Layers,
+    NotebookPen,
+    Quote,
+    Search,
+  } from '@lucide/svelte';
   import type { Unit } from '$lib/types';
   import { ROADMAP } from '$lib/data/catalog.generated';
   import { TOTAL_UNITS } from '$lib/data/meta';
+  import { practiceHref } from '$lib/nav';
 
   let {
     unit,
@@ -66,7 +75,7 @@
         </span>
       </div>
 
-      <div class="mt-6 flex flex-wrap items-center gap-2.5">
+      <div class="hero-actions mt-6 flex flex-wrap items-center gap-2">
         <a href={`#pattern-${firstPatternNo}`} class="btn-primary">
           <BookOpen size={16} strokeWidth={2.2} />
           Bắt đầu học
@@ -74,11 +83,15 @@
         <button type="button" class="btn-ghost" onclick={onOpenSearch}>
           <Search size={15} strokeWidth={2.2} />
           Tra mẫu nhanh
-          <span class="ml-1 hidden items-center gap-1 sm:inline-flex">
+          <span class="ml-1 hidden items-center gap-1 xl:inline-flex">
             <span class="kbd">Ctrl</span>
             <span class="kbd">K</span>
           </span>
         </button>
+        <a href={practiceHref(unit.no)} class="hero-practice-btn">
+          <NotebookPen size={15} strokeWidth={2.2} />
+          Luyện tập
+        </a>
       </div>
     </div>
 

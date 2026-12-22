@@ -974,6 +974,43 @@ html[data-theme='dark'] .hero-grid {
   color: var(--ink);
 }
 
+.hero-practice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.55rem;
+  padding: 0 1.05rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+  color: var(--accent-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.hero-practice-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  transform: translateY(-1px);
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .hero-actions .btn-primary,
+  .hero-actions .btn-ghost,
+  .hero-actions .hero-practice-btn {
+    gap: 0.4rem;
+    padding-inline: 0.72rem;
+    font-size: 0.78rem;
+  }
+}
+
 .drawer {
   position: fixed;
   inset: 0 auto 0 0;

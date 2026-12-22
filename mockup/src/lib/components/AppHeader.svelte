@@ -1,18 +1,16 @@
 <script lang="ts">
-  import { Menu, Moon, NotebookPen, Search, Sun } from '@lucide/svelte';
+  import { Menu, Moon, Search, Sun } from '@lucide/svelte';
   import { SITE_NAME, SITE_SUBTITLE } from '$lib/data/meta';
   import { unitHref } from '$lib/nav';
 
   let {
     theme,
-    practiceHref,
     onOpenSearch,
     onPrefetchSearch,
     onOpenMenu,
     onToggleTheme,
   }: {
     theme: 'light' | 'dark';
-    practiceHref: string;
     onOpenSearch: () => void;
     onPrefetchSearch?: () => void;
     onOpenMenu: () => void;
@@ -71,15 +69,6 @@
           </span>
         </button>
       </div>
-      <a
-        href={practiceHref}
-        class="inline-flex h-[2.45rem] shrink-0 items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/50 px-3 text-[0.78rem] font-semibold text-accent-text transition-colors hover:border-accent hover:bg-accent-soft"
-        aria-label="Luyện tập JLPT cho bài đang mở"
-        title="Luyện tập JLPT"
-      >
-        <NotebookPen size={15} strokeWidth={2.2} />
-        <span class="hidden lg:inline">Luyện tập</span>
-      </a>
     </div>
 
     <div class="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
@@ -93,14 +82,6 @@
       >
         <Search size={18} strokeWidth={2} />
       </button>
-      <a
-        href={practiceHref}
-        class="icon-btn px-0 md:hidden"
-        aria-label="Luyện tập JLPT cho bài đang mở"
-        title="Luyện tập JLPT"
-      >
-        <NotebookPen size={18} strokeWidth={2} />
-      </a>
       <button
         type="button"
         class="icon-btn"
