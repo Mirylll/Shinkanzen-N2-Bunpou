@@ -4,3 +4,8 @@ import { base } from '$app/paths';
 export function unitHref(no: string): string {
   return no === '01' ? `${base}/` : `${base}/bai/${no}/`;
 }
+
+/** Đường dẫn tới trang luyện tập JLPT của một bài. */
+export function practiceHref(no: string): string {
+  return `${base}/bai/${no}/luyen-tap/`;
+}

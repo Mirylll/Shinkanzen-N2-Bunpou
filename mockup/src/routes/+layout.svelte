@@ -8,7 +8,7 @@
   import SidebarNav from '$lib/components/SidebarNav.svelte';
   import type SearchDialogComponent from '$lib/components/SearchDialog.svelte';
   import { PARTS, ROADMAP } from '$lib/data/catalog.generated';
-  import { unitHref } from '$lib/nav';
+  import { practiceHref, unitHref } from '$lib/nav';
   import {
     initReadingPrefs,
     openSearch,
@@ -122,6 +122,7 @@
 <div class="min-h-screen">
   <AppHeader
     theme={ui.theme}
+    practiceHref={practiceHref(activeUnit)}
     onOpenSearch={openSearch}
     onPrefetchSearch={loadSearchDialog}
     onOpenMenu={() => (ui.drawerOpen = true)}

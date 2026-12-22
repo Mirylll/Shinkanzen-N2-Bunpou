@@ -1,16 +1,18 @@
 <script lang="ts">
-  import { Menu, Moon, Search, Sun } from '@lucide/svelte';
+  import { Menu, Moon, NotebookPen, Search, Sun } from '@lucide/svelte';
   import { SITE_NAME, SITE_SUBTITLE } from '$lib/data/meta';
   import { unitHref } from '$lib/nav';
 
   let {
     theme,
+    practiceHref,
     onOpenSearch,
     onPrefetchSearch,
     onOpenMenu,
     onToggleTheme,
   }: {
     theme: 'light' | 'dark';
+    practiceHref: string;
     onOpenSearch: () => void;
     onPrefetchSearch?: () => void;
     onOpenMenu: () => void;
@@ -33,7 +35,7 @@
 
     <a
       href={unitHref('01')}
-      class="flex min-w-0 items-center gap-2.5"
+      class="flex min-w-0 items-center gap-2.5 md:shrink-0"
       aria-label="{SITE_NAME} — về trang chủ Bài 01"
     >
       <span class="seal seal-sm" aria-hidden="true">文</span>
@@ -51,22 +53,33 @@
       </span>
     </a>
 
-    <div class="mx-auto hidden w-full max-w-[420px] md:block">
-      <button
-        type="button"
-        class="search-trigger"
-        onclick={onOpenSearch}
-        onpointerenter={() => onPrefetchSearch?.()}
-        onfocus={() => onPrefetchSearch?.()}
-        aria-label="Mở bảng tìm kiếm mẫu ngữ pháp"
+    <div class="mx-auto hidden min-w-0 max-w-[540px] flex-1 items-center gap-2 md:flex">
+      <div class="min-w-0 flex-1">
+        <button
+          type="button"
+          class="search-trigger"
+          onclick={onOpenSearch}
+          onpointerenter={() => onPrefetchSearch?.()}
+          onfocus={() => onPrefetchSearch?.()}
+          aria-label="Mở bảng tìm kiếm mẫu ngữ pháp"
+        >
+          <Search size={16} strokeWidth={2} class="shrink-0 text-ink-3" />
+          <span class="flex-1 truncate text-left">Tra mẫu, nghĩa, cách nối, không dấu…</span>
+          <span class="hidden items-center gap-1 sm:flex">
+            <span class="kbd">Ctrl</span>
+            <span class="kbd">K</span>
+          </span>
+        </button>
+      </div>
+      <a
+        href={practiceHref}
+        class="inline-flex h-[2.45rem] shrink-0 items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/50 px-3 text-[0.78rem] font-semibold text-accent-text transition-colors hover:border-accent hover:bg-accent-soft"
+        aria-label="Luyện tập JLPT cho bài đang mở"
+        title="Luyện tập JLPT"
       >
-        <Search size={16} strokeWidth={2} class="shrink-0 text-ink-3" />
-        <span class="flex-1 truncate text-left">Tra mẫu, nghĩa, cách nối, không dấu…</span>
-        <span class="hidden items-center gap-1 sm:flex">
-          <span class="kbd">Ctrl</span>
-          <span class="kbd">K</span>
-        </span>
-      </button>
+        <NotebookPen size={15} strokeWidth={2.2} />
+        <span class="hidden lg:inline">Luyện tập</span>
+      </a>
     </div>
 
     <div class="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
@@ -80,6 +93,14 @@
       >
         <Search size={18} strokeWidth={2} />
       </button>
+      <a
+        href={practiceHref}
+        class="icon-btn px-0 md:hidden"
+        aria-label="Luyện tập JLPT cho bài đang mở"
+        title="Luyện tập JLPT"
+      >
+        <NotebookPen size={18} strokeWidth={2} />
+      </a>
       <button
         type="button"
         class="icon-btn"
