@@ -1,6 +1,12 @@
+export type FuriganaSegment = {
+  text: string;
+  reading?: string;
+};
+
 export type GrammarExample = {
   ja: string;
   vi: string;
+  furigana?: FuriganaSegment[];
 };
 
 export type GrammarPattern = {

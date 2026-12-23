@@ -8,6 +8,7 @@
   } from '@lucide/svelte';
   import type { GrammarPattern } from '$lib/types';
   import { parseInline } from '$lib/utils';
+  import FuriganaText from '$lib/components/FuriganaText.svelte';
 
   let {
     pattern,
@@ -68,7 +69,11 @@
               <span class="ex-no" aria-hidden="true">{ei + 1}</span>
               <div class="min-w-0 flex-1">
                 <p class="ex-ja" lang="ja">
-                  {#each parseInline(ex.ja) as seg}{#if seg.strong}<strong>{seg.text}</strong>{:else}{seg.text}{/if}{/each}
+                  {#if ex.furigana?.length}
+                    <FuriganaText segments={ex.furigana} />
+                  {:else}
+                    {#each parseInline(ex.ja) as seg}{#if seg.strong}<strong>{seg.text}</strong>{:else}{seg.text}{/if}{/each}
+                  {/if}
                 </p>
                 {#if ex.vi}
                   <p class="ex-vi">

@@ -21,6 +21,34 @@ const repoRoot = resolve(appRoot, '..');
 const unitsDir = resolve(repoRoot, 'data', 'units');
 const roadmapPath = resolve(repoRoot, 'data', 'roadmap.md');
 const staticDataDir = resolve(appRoot, 'static', 'data');
+const jlptMapPath = resolve(here, 'jlpt-kanji-levels.json');
+
+const HIRAGANA_RE = /^[\u3041-\u309f\u30fc]+$/;
+const HAN_ONLY_RE = /^\p{Script=Han}+$/u;
+const JLPT_LEVELS = new Map();
+{
+  const rawLevels = JSON.parse(readFileSync(jlptMapPath, 'utf8'));
+  for (const [level, chars] of Object.entries(rawLevels)) {
+    const lv = Number(level);
+    for (const ch of Array.from(chars)) JLPT_LEVELS.set(ch, lv);
+  }
+}
+
+// Cụm chỉ gồm kanji N5/N4 (không có N3/N2/N1/kanji lạ) thì không được gắn ruby.
+function kanjiRunNeedsReading(text) {
+  let prevLevel = 3; // 々 ở đầu cụm => coi như N3+
+  for (const ch of Array.from(text)) {
+    let level;
+    if (ch === '々') {
+      level = prevLevel;
+    } else {
+      level = JLPT_LEVELS.get(ch) ?? 3;
+      prevLevel = level;
+    }
+    if (level <= 3) return true;
+  }
+  return false;
+}
 
 const errors = [];
 const warnings = [];
@@ -200,6 +228,42 @@ for (const file of files) {
       if (!e.vi) fail(`${label}: ví dụ ${ei + 1} thiếu bản dịch`);
       if (/\b(TODO|FIXME|placeholder|undefined)\b/i.test(`${e.ja} ${e.vi}`)) {
         fail(`${label}: ví dụ ${ei + 1} có placeholder`);
+      }
+      if (!Array.isArray(e.furigana) || e.furigana.length === 0) {
+        fail(`${label}: ví dụ ${ei + 1} thiếu furigana`);
+      } else {
+        let joined = '';
+        for (const [si, seg] of e.furigana.entries()) {
+          const detail = `${label}: ví dụ ${ei + 1} furigana[${si}]`;
+          if (!seg || typeof seg !== 'object') {
+            fail(`${detail} không hợp lệ`);
+            continue;
+          }
+          if (typeof seg.text !== 'string' || seg.text.length === 0) {
+            fail(`${detail} thiếu text`);
+          } else {
+            joined += seg.text;
+          }
+          if ('reading' in seg && seg.reading !== undefined) {
+            if (typeof seg.reading !== 'string' || seg.reading.length === 0) {
+              fail(`${detail} reading rỗng/không phải chuỗi`);
+            } else if (!HIRAGANA_RE.test(seg.reading)) {
+              fail(`${detail} reading không phải hiragana: "${seg.reading}"`);
+            }
+            if (typeof seg.text === 'string' && seg.text.length > 0) {
+              if (!HAN_ONLY_RE.test(seg.text)) {
+                fail(`${detail} gắn reading cho cả kana/không phải kanji: "${seg.text}"`);
+              } else if (!kanjiRunNeedsReading(seg.text)) {
+                fail(
+                  `${detail} gắn reading cho cụm chỉ có kanji N5/N4: "${seg.text}" (${seg.reading})`
+                );
+              }
+            }
+          }
+        }
+        if (joined !== e.ja) {
+          fail(`${label}: ví dụ ${ei + 1} furigana text không khớp câu Nhật`);
+        }
       }
     }
     if (

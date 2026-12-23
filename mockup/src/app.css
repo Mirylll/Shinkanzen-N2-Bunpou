@@ -625,6 +625,55 @@ html[data-theme='dark'] .box-conn .box-icon {
   border-radius: 2px;
 }
 
+.ex-ja ruby {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+  border-radius: 0.3em;
+  outline: none;
+  cursor: help;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.16s ease;
+}
+
+.ex-ja ruby rt {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 1;
+  transform: translateX(-50%);
+  font-size: 0.56em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ink-2);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.14s ease,
+    visibility 0.14s ease;
+}
+
+.ex-ja ruby:hover rt,
+.ex-ja ruby:focus rt,
+.ex-ja ruby:focus-visible rt {
+  opacity: 1;
+  visibility: visible;
+}
+
+.ex-ja ruby:focus {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ex-ja ruby:focus-visible {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  outline-offset: 2px;
+}
+
 .ex-vi {
   display: flex;
   align-items: flex-start;

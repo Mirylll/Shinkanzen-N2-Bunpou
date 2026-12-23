@@ -11,8 +11,10 @@
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import kuromoji from 'kuromoji';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, '..');
@@ -21,7 +23,223 @@ const unitsDir = resolve(repoRoot, 'data', 'units');
 const roadmapPath = resolve(repoRoot, 'data', 'roadmap.md');
 const staticDataDir = resolve(appRoot, 'static', 'data');
 const libDataDir = resolve(appRoot, 'src', 'lib', 'data');
+const jlptMapPath = resolve(here, 'jlpt-kanji-levels.json');
 const onlyArg = process.argv[2] ? String(process.argv[2]).padStart(2, '0') : null;
+
+// ---------------------------------------------------------------------------
+// Furigana build-time (ví dụ only) dùng kuromoji + bảng cấp kanji JLPT vendored
+// ---------------------------------------------------------------------------
+const require = createRequire(import.meta.url);
+const KANJI_CHAR_RE = /\p{Script=Han}/u;
+const HIRAGANA_RE = /^[\u3041-\u309f\u30fc]+$/;
+
+const JLPT_LEVELS = new Map();
+{
+  const rawLevels = JSON.parse(readFileSync(jlptMapPath, 'utf8'));
+  for (const [level, chars] of Object.entries(rawLevels)) {
+    const lv = Number(level);
+    for (const ch of Array.from(chars)) JLPT_LEVELS.set(ch, lv);
+  }
+}
+
+function katakanaToHiragana(s) {
+  let out = '';
+  for (const ch of s) {
+    const code = ch.codePointAt(0);
+    out += code >= 0x30a1 && code <= 0x30f6 ? String.fromCodePoint(code - 0x60) : ch;
+  }
+  return out;
+}
+
+function splitSurfaceChunks(surface) {
+  const chunks = [];
+  let cur = '';
+  let curKanji = null;
+  for (const ch of Array.from(surface)) {
+    const isKanji = KANJI_CHAR_RE.test(ch);
+    if (cur && isKanji === curKanji) {
+      cur += ch;
+    } else {
+      if (cur) chunks.push({ text: cur, kanji: curKanji });
+      cur = ch;
+      curKanji = isKanji;
+    }
+  }
+  if (cur) chunks.push({ text: cur, kanji: curKanji });
+  return chunks;
+}
+
+/**
+ * Căn chỉnh cách đọc (hiragana) của cả token vào từng cụm kanji / kana.
+ * Kanji tiêu thụ >= 1 kana; kana/punctuation phải khớp nguyên văn.
+ */
+function alignTokenReading(surface, reading) {
+  const chunks = splitSurfaceChunks(surface);
+  const chunkChars = chunks.map((c) => Array.from(c.text));
+  const rChars = Array.from(reading);
+  const memo = new Map();
+
+  function solve(ci, ri) {
+    const key = `${ci}:${ri}`;
+    if (memo.has(key)) return memo.get(key);
+    if (ci === chunks.length) {
+      const res = ri === rChars.length ? [] : null;
+      memo.set(key, res);
+      return res;
+    }
+    const chunk = chunks[ci];
+    const chars = chunkChars[ci];
+    if (!chunk.kanji) {
+      if (ri + chars.length > rChars.length) {
+        memo.set(key, null);
+        return null;
+      }
+      for (let k = 0; k < chars.length; k++) {
+        if (rChars[ri + k] !== chars[k]) {
+          memo.set(key, null);
+          return null;
+        }
+      }
+      const rest = solve(ci + 1, ri + chars.length);
+      const res = rest ? [{ ...chunk, reading: null }, ...rest] : null;
+      memo.set(key, res);
+      return res;
+    }
+    for (let len = 1; ri + len <= rChars.length; len++) {
+      const rest = solve(ci + 1, ri + len);
+      if (rest) {
+        const res = [
+          { ...chunk, reading: rChars.slice(ri, ri + len).join('') },
+          ...rest,
+        ];
+        memo.set(key, res);
+        return res;
+      }
+    }
+    memo.set(key, null);
+    return null;
+  }
+
+  return solve(0, 0);
+}
+
+function kanjiRunNeedsReading(text) {
+  let prevLevel = 3; // 々 đứng đầu => coi như chưa rõ cấp (N3+)
+  let needs = false;
+  for (const ch of Array.from(text)) {
+    let level;
+    if (ch === '々') {
+      level = prevLevel;
+    } else {
+      level = JLPT_LEVELS.get(ch) ?? 3; // kanji ngoài bảng => coi như N3+
+      prevLevel = level;
+    }
+    if (level <= 3) needs = true;
+  }
+  return needs;
+}
+
+function pushSegment(segments, seg) {
+  const last = segments[segments.length - 1];
+  if (!seg.reading && last && !last.reading) {
+    last.text += seg.text;
+  } else {
+    segments.push(seg);
+  }
+}
+
+function buildFuriganaizer(tokenizer) {
+  const fallbacks = [];
+
+  function furiganaize(sentence) {
+    const tokens = tokenizer.tokenize(sentence);
+    if (!tokens || tokens.map((t) => t.surface_form).join('') !== sentence) {
+      fallbacks.push({ sentence, token: null, reason: 'tokenizer mismatch' });
+      return [{ text: sentence }];
+    }
+
+    const pieces = [];
+    const pushPlainChunks = (surface) => {
+      for (const c of splitSurfaceChunks(surface)) {
+        pieces.push({ text: c.text, kanji: c.kanji, reading: null });
+      }
+    };
+
+    for (const token of tokens) {
+      const surface = token.surface_form;
+      if (!surface) continue;
+      const hasKanji = Array.from(surface).some((ch) => KANJI_CHAR_RE.test(ch));
+      if (!hasKanji) {
+        pieces.push({ text: surface, kanji: false, reading: null });
+        continue;
+      }
+      const rawReading = token.reading;
+      if (!rawReading || rawReading === '*') {
+        fallbacks.push({ sentence, token: surface, reason: 'no reading' });
+        pushPlainChunks(surface);
+        continue;
+      }
+      const reading = katakanaToHiragana(rawReading);
+      const aligned = alignTokenReading(surface, reading);
+      if (
+        !aligned ||
+        aligned.some((c) => c.kanji && (!c.reading || !HIRAGANA_RE.test(c.reading)))
+      ) {
+        fallbacks.push({ sentence, token: surface, reason: 'alignment failed' });
+        pushPlainChunks(surface);
+        continue;
+      }
+      for (const c of aligned) {
+        pieces.push({ text: c.text, kanji: c.kanji, reading: c.reading ?? null });
+      }
+    }
+
+    // Gộp các mảnh liền kề: cụm kanji liên tục (kể cả qua token) thành 1 run.
+    const merged = [];
+    for (const piece of pieces) {
+      const last = merged[merged.length - 1];
+      if (piece.kanji) {
+        if (last && last.kanji) {
+          last.text += piece.text;
+          last.reading =
+            last.reading && piece.reading ? last.reading + piece.reading : null;
+        } else {
+          merged.push({ text: piece.text, kanji: true, reading: piece.reading });
+        }
+      } else if (last && !last.kanji) {
+        last.text += piece.text;
+      } else {
+        merged.push({ text: piece.text, kanji: false, reading: null });
+      }
+    }
+
+    const segments = [];
+    for (const m of merged) {
+      if (m.kanji && kanjiRunNeedsReading(m.text) && m.reading && HIRAGANA_RE.test(m.reading)) {
+        pushSegment(segments, { text: m.text, reading: m.reading });
+      } else {
+        pushSegment(segments, { text: m.text });
+      }
+    }
+    if (segments.map((s) => s.text).join('') !== sentence) {
+      fallbacks.push({ sentence, token: null, reason: 'reconstruction mismatch' });
+      return [{ text: sentence }];
+    }
+    return segments;
+  }
+
+  return { furiganaize, fallbacks };
+}
+
+function buildTokenizer() {
+  return new Promise((resolveTokenizer, rejectTokenizer) => {
+    const dicPath = resolve(dirname(require.resolve('kuromoji/package.json')), 'dict');
+    kuromoji.builder({ dicPath }).build((err, tokenizer) => {
+      if (err) rejectTokenizer(err);
+      else resolveTokenizer(tokenizer);
+    });
+  });
+}
 
 function stripTicks(s) {
   return String(s).replace(/`/g, '').trim();
@@ -295,6 +513,25 @@ const roadmap = roadmapParsed.roadmap.map((item) => {
   };
 });
 
+// 2b. Sinh furigana cho ví dụ (chỉ pattern.examples[].ja)
+const tokenizer = await buildTokenizer();
+const { furiganaize, fallbacks } = buildFuriganaizer(tokenizer);
+let totalExamples = 0;
+let annotatedExamples = 0;
+let rubySegments = 0;
+for (const unit of units) {
+  for (const pattern of unit.patterns) {
+    for (const example of pattern.examples) {
+      const fy = furiganaize(example.ja);
+      example.furigana = fy;
+      totalExamples++;
+      const rubyCount = fy.filter((seg) => seg.reading).length;
+      if (rubyCount > 0) annotatedExamples++;
+      rubySegments += rubyCount;
+    }
+  }
+}
+
 // 3. Dữ liệu xuất
 const availableUnits = units.map((u) => u.no);
 const targets = onlyArg ? units.filter((u) => u.no === onlyArg) : units;
@@ -364,3 +601,14 @@ const catalogFile = resolve(libDataDir, 'catalog.generated.ts');
 writeFileSync(catalogFile, catalog, 'utf8');
 console.log(`Catalog: ${catalogFile} (${availableUnits.join(', ')} · v${version})`);
 console.log(`Roadmap: ${roadmap.length} bài`);
+console.log(
+  `Furigana: ${annotatedExamples}/${totalExamples} ví dụ có ruby, ${rubySegments} đoạn ruby, ${fallbacks.length} fallback`
+);
+if (fallbacks.length) {
+  for (const fb of fallbacks.slice(0, 20)) {
+    console.log(
+      `  ! fallback (${fb.reason})${fb.token ? ` token="${fb.token}"` : ''}: ${fb.sentence}`
+    );
+  }
+  if (fallbacks.length > 20) console.log(`  ... và ${fallbacks.length - 20} fallback khác`);
+}
