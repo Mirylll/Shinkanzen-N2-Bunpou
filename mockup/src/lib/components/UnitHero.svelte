@@ -2,6 +2,8 @@
   import {
     ArrowDown,
     BookOpen,
+    Bookmark,
+    CircleCheck,
     GraduationCap,
     Layers,
     NotebookPen,
@@ -11,6 +13,8 @@
   import type { Unit } from '$lib/types';
   import { ROADMAP } from '$lib/data/catalog.generated';
   import { TOTAL_UNITS } from '$lib/data/meta';
+  import { getPatternStatus, getUnitProgress } from '$lib/study';
+  import { study } from '$lib/study.svelte';
   import { practiceHref } from '$lib/nav';
 
   let {
@@ -30,6 +34,20 @@
   });
   const firstPatternNo = $derived(unit.patterns[0]?.no ?? '1');
   const tagCount = $derived(unit.patterns.filter((p) => p.tag).length);
+  const progress = $derived(getUnitProgress(study.data, unit.no));
+  const hasStudyData = $derived(
+    progress.mastered > 0 || progress.learning > 0 || progress.bookmarked > 0
+  );
+  const resumePatternNo = $derived.by(() => {
+    const last = study.data.lastTarget;
+    if (last?.unitNo === unit.no && unit.patterns.some((p) => p.no === last.patternNo)) {
+      return last.patternNo;
+    }
+    const next = unit.patterns.find(
+      (pattern) => getPatternStatus(study.data, unit.no, pattern.no) !== 'mastered'
+    );
+    return next?.no ?? firstPatternNo;
+  });
 </script>
 
 <section class="hero-card" aria-labelledby="unit-title">
@@ -69,6 +87,16 @@
           <Layers size={13} class="text-amber" />
           <b>{tagCount}</b> ghi chú văn phong
         </span>
+        <span class="stat-chip stat-chip-progress">
+          <CircleCheck size={13} class="text-accent-deep" />
+          <b>{progress.mastered}/{progress.total}</b> mẫu đã nắm
+        </span>
+        {#if progress.bookmarked > 0}
+          <span class="stat-chip">
+            <Bookmark size={13} class="text-amber" />
+            <b>{progress.bookmarked}</b> đánh dấu
+          </span>
+        {/if}
         <span class="stat-chip">
           <GraduationCap size={13} class="text-accent-deep" />
           Bài <b>{unit.no}</b> / {TOTAL_UNITS}
@@ -76,9 +104,9 @@
       </div>
 
       <div class="hero-actions mt-6 flex flex-wrap items-center gap-2">
-        <a href={`#pattern-${firstPatternNo}`} class="btn-primary">
+        <a href={`#pattern-${resumePatternNo}`} class="btn-primary">
           <BookOpen size={16} strokeWidth={2.2} />
-          Bắt đầu học
+          {hasStudyData ? 'Học tiếp' : 'Bắt đầu học'}
         </a>
         <button type="button" class="btn-ghost" onclick={onOpenSearch}>
           <Search size={15} strokeWidth={2.2} />
@@ -113,7 +141,7 @@
   </div>
 
   <a
-    href={`#pattern-${firstPatternNo}`}
+    href={`#pattern-${resumePatternNo}`}
     class="absolute bottom-4 right-5 hidden h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/80 text-ink-3 transition-colors hover:text-accent-deep sm:flex lg:hidden"
     aria-label="Xuống danh sách mẫu ngữ pháp"
   >

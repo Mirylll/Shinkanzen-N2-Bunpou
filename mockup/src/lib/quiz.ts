@@ -32,8 +32,8 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function seedFrom(unitNo: string, attempt: number): number {
-  const text = `quiz-${unitNo}-${attempt}`;
+function seedFrom(unitNo: string, attempt: number, scope = ''): number {
+  const text = scope ? `quiz-${unitNo}-${attempt}-${scope}` : `quiz-${unitNo}-${attempt}`;
   let hash = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);
@@ -155,21 +155,47 @@ function candidateKey(candidate: Candidate): string {
   return `${candidate.kind}|${candidate.prompt}|${candidate.correctNo}`;
 }
 
+export type QuizBuildOptions = {
+  /** Chỉ dùng câu hỏi từ các mẫu này (chế độ luyện lại mẫu làm sai). */
+  focusPatternNos?: readonly string[];
+};
+
 /**
  * Sinh đề luyện tập cho một bài.
  * Ưu tiên câu điền khuyết từ ví dụ; bổ sung câu chọn mẫu theo nghĩa để luôn đủ `count` câu.
+ * Khi có `focusPatternNos`, nguồn câu hỏi được giới hạn trong các mẫu đó nhưng đáp án nhiễu
+ * vẫn lấy từ toàn bộ mẫu của bài.
  */
-export function buildQuiz(unit: Unit, count = 20, attempt = 0): QuizQuestion[] {
+export function buildQuiz(
+  unit: Unit,
+  count = 20,
+  attempt = 0,
+  options: QuizBuildOptions = {}
+): QuizQuestion[] {
   if (unit.patterns.length < 4) return [];
 
-  const random = mulberry32(seedFrom(unit.no, attempt));
+  const focusSet = options.focusPatternNos?.length
+    ? new Set(options.focusPatternNos)
+    : null;
+  const sourcePatterns = focusSet
+    ? unit.patterns.filter((pattern) => focusSet.has(pattern.no))
+    : unit.patterns;
+  if (!sourcePatterns.length) return [];
+
+  const focusScope = focusSet
+    ? `focus-${sourcePatterns
+        .map((pattern) => pattern.no)
+        .sort((a, b) => Number(a) - Number(b))
+        .join('-')}`
+    : '';
+  const random = mulberry32(seedFrom(unit.no, attempt, focusScope));
   const patternsByNo = new Map(unit.patterns.map((pattern) => [pattern.no, pattern]));
 
   const cloze: Candidate[] = [];
   const meaning: Candidate[] = [];
   const fallback: Candidate[] = [];
 
-  for (const pattern of unit.patterns) {
+  for (const pattern of sourcePatterns) {
     for (const example of pattern.examples) {
       const span = findPatternSpan(pattern.pattern, example.ja);
       if (span) {

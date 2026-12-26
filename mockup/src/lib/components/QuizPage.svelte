@@ -8,10 +8,23 @@
     RotateCcw,
     Trophy,
   } from '@lucide/svelte';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import type { GrammarPattern, Unit } from '$lib/types';
   import { loadUnit } from '$lib/data/load';
   import { ROADMAP } from '$lib/data/catalog.generated';
-  import { unitHref } from '$lib/nav';
+  import {
+    patternHref,
+    practiceHref,
+    reviewPracticeHref,
+    unitHref,
+  } from '$lib/nav';
+  import {
+    getBestFullQuizForUnit,
+    getQuizHistoryForUnit,
+    quizPercent,
+  } from '$lib/study';
+  import { recordQuizResult, study } from '$lib/study.svelte';
   import {
     buildQuiz,
     optionExplanation,
@@ -33,11 +46,32 @@
   let answers = $state<(string | null)[]>([]);
   let phase = $state<'quiz' | 'result' | 'review'>('quiz');
   let attempt = $state(0);
+  let finishedRecordId = $state<string | null>(null);
+  let recorded = false;
 
   const meta = $derived.by(() => {
     const row = ROADMAP.find((r) => r.no === unitNo);
     return { vi: row?.nameVi ?? `Bài ${unitNo}`, ja: row?.nameJa ?? '' };
   });
+
+  const requestedFocus = $derived.by(() => {
+    const raw = page.url.searchParams.get('mau');
+    if (!raw || !unit) return [];
+    const valid = new Set(unit.patterns.map((pattern) => pattern.no));
+    const unique = new Set<string>();
+    for (const part of raw.split(',')) {
+      const no = part.trim();
+      if (valid.has(no)) unique.add(no);
+    }
+    return [...unique].sort((a, b) => Number(a) - Number(b));
+  });
+  const isFocusMode = $derived(requestedFocus.length > 0);
+  const focusScopeKey = $derived(isFocusMode ? requestedFocus.join(',') : 'full');
+  const focusPatterns = $derived(
+    unit && requestedFocus.length
+      ? unit.patterns.filter((pattern) => requestedFocus.includes(pattern.no))
+      : []
+  );
 
   const current = $derived(quiz[index] ?? null);
   const selectedNo = $derived(answers[index] ?? null);
@@ -52,6 +86,29 @@
   const progress = $derived(
     quiz.length ? ((index + (answered ? 1 : 0)) / quiz.length) * 100 : 0
   );
+
+  const unitHistory = $derived(getQuizHistoryForUnit(study.data, unitNo));
+  const bestFull = $derived(getBestFullQuizForUnit(study.data, unitNo));
+  const latestRecord = $derived(unitHistory[0] ?? null);
+  const previousRecord = $derived.by(() => {
+    if (!finishedRecordId) return latestRecord;
+    return unitHistory.find((record) => record.id !== finishedRecordId) ?? null;
+  });
+
+  const wrongPatterns = $derived.by(() => {
+    if (phase !== 'result') return [];
+    const wrongByNo = new Map<string, GrammarPattern>();
+    for (let questionIndex = 0; questionIndex < quiz.length; questionIndex += 1) {
+      const question = quiz[questionIndex];
+      if (answers[questionIndex] === question.correctNo) continue;
+      const correctPattern = question.options.find(
+        (option) => option.no === question.correctNo
+      );
+      if (correctPattern) wrongByNo.set(correctPattern.no, correctPattern);
+    }
+    return [...wrongByNo.values()].sort((a, b) => Number(a.no) - Number(b.no));
+  });
+  const wrongPatternNos = $derived(wrongPatterns.map((pattern) => pattern.no));
 
   const resultMessage = $derived(
     percent >= 90
@@ -69,6 +126,9 @@
     failed = false;
     unit = null;
     quiz = [];
+    phase = 'quiz';
+    recorded = false;
+    finishedRecordId = null;
 
     loadUnit(fetch, no)
       .then((loaded) => {
@@ -91,18 +151,31 @@
   $effect(() => {
     const loaded = unit;
     const currentAttempt = attempt;
+    const scope = focusScopeKey;
     if (!loaded) return;
 
-    const built = buildQuiz(loaded, 20, currentAttempt);
+    const focus = scope === 'full' ? undefined : scope.split(',');
+    const built = buildQuiz(
+      loaded,
+      20,
+      currentAttempt,
+      focus ? { focusPatternNos: focus } : {}
+    );
     quiz = built;
     index = 0;
     answers = Array.from({ length: built.length }, () => null);
     phase = 'quiz';
+    recorded = false;
+    finishedRecordId = null;
   });
 
   function scrollTop() {
     requestAnimationFrame(() => {
-      document.getElementById('quiz-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById('quiz-top')?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
     });
   }
 
@@ -111,10 +184,36 @@
     answers = answers.map((value, answerIndex) => (answerIndex === index ? no : value));
   }
 
+  function persistResult() {
+    if (recorded || !unit || !quiz.length) return;
+    recorded = true;
+
+    let correct = 0;
+    const wrongNos = new Set<string>();
+    for (let questionIndex = 0; questionIndex < quiz.length; questionIndex += 1) {
+      const question = quiz[questionIndex];
+      if (answers[questionIndex] === question.correctNo) {
+        correct += 1;
+      } else {
+        wrongNos.add(question.correctNo);
+      }
+    }
+
+    finishedRecordId = recordQuizResult(
+      unit.no,
+      attempt,
+      correct,
+      quiz.length,
+      [...wrongNos].sort((a, b) => Number(a) - Number(b)),
+      isFocusMode ? 'review' : 'full'
+    );
+  }
+
   function next() {
     if (!current || answers[index] === null) return;
     if (index + 1 >= quiz.length) {
       phase = 'result';
+      persistResult();
     } else {
       index += 1;
     }
@@ -122,12 +221,27 @@
   }
 
   function restart() {
+    recorded = false;
+    finishedRecordId = null;
     attempt += 1;
     scrollTop();
   }
 
   function startReview() {
     phase = 'review';
+    scrollTop();
+  }
+
+  async function retryWrong() {
+    if (!unit || !wrongPatternNos.length) return;
+    const target = reviewPracticeHref(unit.no, wrongPatternNos);
+    const targetMau = wrongPatternNos.join(',');
+    const currentMau = page.url.searchParams.get('mau') ?? '';
+    if (isFocusMode && targetMau === currentMau) {
+      restart();
+      return;
+    }
+    await goto(target);
     scrollTop();
   }
 
@@ -186,13 +300,44 @@
     </div>
   {:else if phase === 'quiz' && current}
     <header class="quiz-header">
-      <p class="quiz-kicker">JLPT N2 · Luyện tập · Bài {unitNo}</p>
-      <h1 class="quiz-title">Luyện tập ngữ pháp</h1>
+      <p class="quiz-kicker">
+        JLPT N2 · {isFocusMode ? 'Ôn lại mẫu sai' : 'Luyện tập'} · Bài {unitNo}
+      </p>
+      <h1 class="quiz-title">{isFocusMode ? 'Luyện lại mẫu sai' : 'Luyện tập ngữ pháp'}</h1>
       <p class="quiz-subtitle">
         {meta.vi}
         <span class="quiz-subtitle-ja" lang="ja">{meta.ja}</span>
       </p>
+      {#if latestRecord || bestFull}
+        <p class="quiz-history-line">
+          {#if latestRecord}
+            Lần gần nhất: <b>{latestRecord.correct}/{latestRecord.total}</b>
+          {/if}
+          {#if latestRecord && bestFull}
+            <span aria-hidden="true">·</span>
+          {/if}
+          {#if bestFull}
+            Tốt nhất (đề đầy đủ): <b>{bestFull.correct}/{bestFull.total}</b>
+            ({quizPercent(bestFull)}%)
+          {/if}
+        </p>
+      {/if}
     </header>
+
+    {#if isFocusMode}
+      <div class="quiz-focus-banner">
+        <div class="min-w-0">
+          <p class="quiz-focus-title">Đang ôn lại {focusPatterns.length} mẫu làm sai</p>
+          <p class="quiz-focus-list">
+            {#each focusPatterns as pattern, patternIndex (pattern.no)}
+              {#if patternIndex > 0}<span aria-hidden="true">·</span>{/if}
+              <span lang="ja">{pattern.pattern}</span>
+            {/each}
+          </p>
+        </div>
+        <a href={practiceHref(unitNo)} class="btn-ghost">Làm đề đầy đủ</a>
+      </div>
+    {/if}
 
     <section class="quiz-card" aria-labelledby="quiz-question-title">
       <div class="quiz-meta">
@@ -293,6 +438,11 @@
                   {#if optionCorrect && current.promptVi}
                     <p class="quiz-explain-source">Ví dụ: {current.promptVi}</p>
                   {/if}
+                  {#if optionCorrect}
+                    <a href={patternHref(unitNo, option.no)} class="quiz-pattern-link">
+                      Xem thẻ mẫu {option.no}
+                    </a>
+                  {/if}
                 </div>
               </li>
             {/each}
@@ -312,19 +462,67 @@
       <div class="quiz-result-icon" aria-hidden="true">
         <Trophy size={26} strokeWidth={2} />
       </div>
-      <p class="quiz-kicker">Hoàn thành · Bài {unitNo}</p>
+      <p class="quiz-kicker">
+        Hoàn thành · Bài {unitNo}{isFocusMode ? ' · Ôn mẫu sai' : ''}
+      </p>
       <h1 class="quiz-result-score">{correctCount}<span>/{quiz.length}</span></h1>
       <p class="quiz-result-label">câu trả lời đúng · {percent}%</p>
       <p class="quiz-result-message">{resultMessage}</p>
+
+      {#if previousRecord || bestFull}
+        <p class="quiz-result-history">
+          {#if previousRecord}
+            Lần trước: <b>{previousRecord.correct}/{previousRecord.total}</b>
+          {/if}
+          {#if previousRecord && bestFull}
+            <span aria-hidden="true">·</span>
+          {/if}
+          {#if bestFull}
+            Tốt nhất (đề đầy đủ): <b>{bestFull.correct}/{bestFull.total}</b>
+            ({quizPercent(bestFull)}%)
+          {/if}
+        </p>
+      {/if}
+
+      {#if wrongPatterns.length > 0}
+        <div class="quiz-result-wrong">
+          <p class="quiz-result-wrong-title">Mẫu cần xem lại ({wrongPatterns.length})</p>
+          <ul class="quiz-result-wrong-list">
+            {#each wrongPatterns as pattern (pattern.no)}
+              <li>
+                <a href={patternHref(unitNo, pattern.no)} class="quiz-pattern-link">
+                  <span class="quiz-wrong-pattern" lang="ja">{pattern.pattern}</span>
+                  <span class="quiz-pattern-sign">Mẫu {pattern.no}</span>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+
       <div class="quiz-result-actions">
-        <button type="button" class="btn-primary" onclick={startReview}>
-          <ListChecks size={16} strokeWidth={2.2} />
-          Xem lại bài làm
-        </button>
+        {#if wrongPatterns.length > 0}
+          <button type="button" class="btn-primary" onclick={retryWrong}>
+            <RotateCcw size={15} strokeWidth={2.2} />
+            Luyện lại {wrongPatterns.length} mẫu sai
+          </button>
+          <button type="button" class="btn-ghost" onclick={startReview}>
+            <ListChecks size={16} strokeWidth={2.2} />
+            Xem lại bài làm
+          </button>
+        {:else}
+          <button type="button" class="btn-primary" onclick={startReview}>
+            <ListChecks size={16} strokeWidth={2.2} />
+            Xem lại bài làm
+          </button>
+        {/if}
         <button type="button" class="btn-ghost" onclick={restart}>
           <RotateCcw size={15} strokeWidth={2.2} />
           Làm lại
         </button>
+        {#if isFocusMode}
+          <a href={practiceHref(unitNo)} class="btn-ghost">Làm đề đầy đủ</a>
+        {/if}
         <a href={unitHref(unitNo)} class="btn-ghost">
           <ArrowLeft size={15} strokeWidth={2.2} />
           Về bài học
@@ -408,6 +606,11 @@
                       <p class="quiz-explain-text">{optionExplanation(option)}</p>
                       {#if optionCorrect && question.promptVi}
                         <p class="quiz-explain-source">Ví dụ: {question.promptVi}</p>
+                      {/if}
+                      {#if optionCorrect}
+                        <a href={patternHref(unitNo, option.no)} class="quiz-pattern-link">
+                          Xem thẻ mẫu {option.no}
+                        </a>
                       {/if}
                     </div>
                   </li>

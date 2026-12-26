@@ -2,6 +2,7 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
+  import { base } from '$app/paths';
   import { page } from '$app/state';
   import { ArrowUp, X } from '@lucide/svelte';
   import AppHeader from '$lib/components/AppHeader.svelte';
@@ -9,6 +10,7 @@
   import type SearchDialogComponent from '$lib/components/SearchDialog.svelte';
   import { PARTS, ROADMAP } from '$lib/data/catalog.generated';
   import { unitHref } from '$lib/nav';
+  import { initStudy } from '$lib/study.svelte';
   import {
     initReadingPrefs,
     openSearch,
@@ -19,7 +21,9 @@
 
   let { children } = $props();
 
-  const activeUnit = $derived(page.params.unit ?? '01');
+  const activeUnit = $derived(
+    page.params.unit ?? (page.url.pathname === `${base}/` ? '01' : null)
+  );
   const activePatternsCount = $derived(page.data?.unit?.patterns.length ?? 0);
 
   let scrollProgress = $state(0);
@@ -91,6 +95,7 @@
 
   onMount(() => {
     initReadingPrefs();
+    initStudy();
     handleScroll();
   });
 

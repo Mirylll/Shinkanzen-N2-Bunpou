@@ -9,12 +9,15 @@
   import type { GrammarPattern } from '$lib/types';
   import { parseInline } from '$lib/utils';
   import FuriganaText from '$lib/components/FuriganaText.svelte';
+  import StudyControls from '$lib/components/StudyControls.svelte';
 
   let {
+    unitNo,
     pattern,
     index,
     flashing = false,
   }: {
+    unitNo: string;
     pattern: GrammarPattern;
     index: number;
     flashing?: boolean;
@@ -45,6 +48,8 @@
         </span>
       {/if}
     </div>
+
+    <StudyControls unitNo={unitNo} patternNo={pattern.no} />
 
     <div class="card-body">
       <div class="meaning-row">

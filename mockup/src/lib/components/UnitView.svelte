@@ -6,6 +6,8 @@
   import { ROADMAP } from '$lib/data/catalog.generated';
   import { TOTAL_PATTERNS, TOTAL_UNITS } from '$lib/data/meta';
   import { openSearch, stepScale, ui } from '$lib/state.svelte';
+  import { getPatternStatus } from '$lib/study';
+  import { initStudy, study, touchTarget } from '$lib/study.svelte';
   import UnitHero from './UnitHero.svelte';
   import GrammarCard from './GrammarCard.svelte';
 
@@ -46,6 +48,7 @@
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
     targetNo = no;
+    touchTarget(unit.no, no);
     if (flashTimer) clearTimeout(flashTimer);
     flashTimer = setTimeout(() => {
       if (targetNo === no) targetNo = null;
@@ -67,12 +70,35 @@
   });
 
   onMount(() => {
-    const match = window.location.hash.match(/^#pattern-(\d+)$/);
+    initStudy();
+    const matchHash = (): string | null => {
+      const match = window.location.hash.match(/^#pattern-(\d+)$/);
+      return match && patterns.some((pattern) => pattern.no === match[1]) ? match[1] : null;
+    };
+    const pendingSameUnit = ui.pendingTarget?.unitNo === unit.no;
     let hashTimer: ReturnType<typeof setTimeout> | undefined;
-    if (match && patterns.some((pattern) => pattern.no === match[1])) {
-      hashTimer = setTimeout(() => scrollToPattern(match[1], false), 120);
+    const initialHash = matchHash();
+    if (initialHash) {
+      hashTimer = setTimeout(() => scrollToPattern(initialHash, false), 120);
+    } else if (!pendingSameUnit) {
+      const last = study.data.lastTarget;
+      const resumeNo =
+        last?.unitNo === unit.no && patterns.some((pattern) => pattern.no === last.patternNo)
+          ? last.patternNo
+          : (patterns.find(
+              (pattern) => getPatternStatus(study.data, unit.no, pattern.no) !== 'mastered'
+            )?.no ?? patterns[0]?.no);
+      if (resumeNo) touchTarget(unit.no, resumeNo);
     }
+
+    function handleHashChange() {
+      const no = matchHash();
+      if (no) scrollToPattern(no, false);
+    }
+    window.addEventListener('hashchange', handleHashChange);
+
     return () => {
+      window.removeEventListener('hashchange', handleHashChange);
       if (hashTimer) clearTimeout(hashTimer);
       if (flashTimer) clearTimeout(flashTimer);
     };
@@ -151,7 +177,7 @@
 
   <div class="mt-5 space-y-4 sm:space-y-5">
     {#each patterns as pattern, index (pattern.no)}
-      <GrammarCard {pattern} index={index} flashing={targetNo === pattern.no} />
+      <GrammarCard unitNo={unit.no} {pattern} index={index} flashing={targetNo === pattern.no} />
     {/each}
   </div>
 </section>
