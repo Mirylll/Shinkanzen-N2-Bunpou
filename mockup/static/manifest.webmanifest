@@ -1,0 +1,63 @@
+{
+  "name": "Shinkanzen N2 Bunpou — Ngữ pháp JLPT N2",
+  "short_name": "Shinkanzen N2",
+  "description": "Tra cứu và học 141 mẫu ngữ pháp JLPT N2 theo bộ Shinkanzen Master Bunpou N2: 26 bài, 423 ví dụ, luyện tập và theo dõi tiến độ.",
+  "lang": "vi",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6f9",
+  "theme_color": "#10b981",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tiến độ học",
+      "short_name": "Tiến độ",
+      "description": "Xem tiến độ, lịch ôn và lịch sử luyện tập",
+      "url": "./tien-do/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Luyện tập JLPT N2",
+      "short_name": "Luyện tập",
+      "description": "Làm đề luyện tập trắc nghiệm Bài 01",
+      "url": "./bai/01/luyen-tap/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

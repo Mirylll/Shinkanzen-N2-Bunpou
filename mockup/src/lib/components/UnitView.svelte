@@ -15,10 +15,6 @@
 
   const patterns = $derived(unit.patterns);
   const item = $derived(ROADMAP.find((row) => row.no === unit.no));
-  const meta = $derived({
-    vi: unit.nameVi || item?.nameVi || `Bài ${unit.no}`,
-    ja: unit.nameJa || item?.nameJa || '',
-  });
 
   const exampleCount = $derived(
     patterns.reduce((total, pattern) => total + pattern.examples.length, 0)
@@ -194,10 +190,3 @@
     JLPT N2 · 文法 {patterns.length} mẫu · {TOTAL_PATTERNS} mẫu toàn bộ {TOTAL_UNITS} bài
   </p>
 </footer>
-
-<svelte:head>
-  <meta
-    name="description"
-    content={`Bài ${unit.no} ${meta.vi} (${meta.ja}): ${patterns.length} mẫu ngữ pháp JLPT N2 kèm nghĩa, cách nối, lưu ý và ${exampleCount} ví dụ.`}
-  />
-</svelte:head>

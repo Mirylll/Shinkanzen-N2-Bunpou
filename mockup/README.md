@@ -44,7 +44,7 @@ Website học ngữ pháp **Shinkanzen Master Bunpou N2** (新完全マスター
 - **MiniSearch** — tìm kiếm tiếng Việt không dấu, mẫu ngữ pháp, nghĩa, cách nối, lưu ý, ví dụ trên toàn bộ 141 mẫu
 - **@lucide/svelte** — icon
 - **Fontsource**: Be Vietnam Pro (UI), Lora (tiêu đề), Noto Serif JP (kanji), Noto Sans JP (kana / ví dụ) — font JP đã subset theo đúng ký tự có trong dữ liệu
-- **@sveltejs/adapter-static** — prerender shell của mọi route thành HTML tĩnh
+- **@sveltejs/adapter-static** — prerender toàn bộ route thành HTML tĩnh (kèm nội dung bài, SEO, sitemap)
 
 ## Chạy local
 
@@ -73,7 +73,7 @@ $env:BASE_PATH='/Shinkanzen-N2-Bunpou'; npm run build
 
 ## Dữ liệu: mỗi bài một file markdown
 
-Nguồn gốc nằm ở `../data/units/bai-01.md` … `bai-26.md` (định dạng: `../data/README.md`, lộ trình: `../data/roadmap.md`). Website **không nhúng nội dung ngữ pháp vào HTML**; mỗi trang chỉ là khung giao diện + skeleton, sau đó tải đúng file JSON của bài đang mở.
+Nguồn gốc nằm ở `../data/units/bai-01.md` … `bai-26.md` (định dạng: `../data/README.md`, lộ trình: `../data/roadmap.md`). Lúc build, `+page.server.ts` đọc `static/data/unitXX.json` để **prerender nội dung bài vào HTML** (tốt cho SEO và lần tải đầu); phía trình duyệt vẫn tải `unitXX.json` khi cần (điều hướng client, lịch ôn, bookmark), với skeleton/error fallback nếu lỗi mạng.
 
 Script `scripts/export-unit.mjs` quét `data/units/*.md` và sinh:
 
@@ -112,9 +112,14 @@ mockup/
 │  ├─ export-unit.mjs             # markdown → static/data + catalog
 │  ├─ validate-data.mjs           # kiểm tra dữ liệu xuất
 │  └─ subset-fonts.py             # sinh font JP subset theo ký tự dữ liệu
-├─ static/data/
-│  ├─ unit01.json … unit26.json   # dữ liệu từng bài (sinh tự động)
-│  └─ search-index.json           # chỉ mục tìm kiếm (sinh tự động)
+├─ static/
+│  ├─ data/
+│  │  ├─ unit01.json … unit26.json   # dữ liệu từng bài (sinh tự động)
+│  │  └─ search-index.json           # chỉ mục tìm kiếm (sinh tự động)
+│  ├─ icons/                         # icon PWA 192/512/maskable/apple-touch/favicon
+│  ├─ og/og-cover.png                # ảnh chia sẻ Open Graph / Twitter 1200×630
+│  ├─ manifest.webmanifest           # manifest PWA
+│  └─ sw.js                          # service worker (cache vỏ + dữ liệu + trang)
 ├─ src/
 │  ├─ app.css                     # design tokens, light/dark, component layer
 │  ├─ app.html                    # theme/scale khởi tạo trước khi paint
@@ -123,33 +128,50 @@ mockup/
 │  │  ├─ components/
 │  │  │  ├─ AppHeader.svelte      # header, search, theme toggle
 │  │  │  ├─ SidebarNav.svelte     # lộ trình 26 bài, nhóm 3 phần
-│  │  │  ├─ UnitPage.svelte       # fetch dữ liệu bài + skeleton/error
+│  │  │  ├─ Seo.svelte            # title, description, canonical, OG/Twitter, JSON-LD
+│  │  │  ├─ SpeakButton.svelte    # nút đọc tiếng Nhật (Web Speech API)
+│  │  │  ├─ UnitPage.svelte       # dữ liệu bài + SEO + skeleton/error fallback
 │  │  │  ├─ UnitHero.svelte       # hero theo từng bài
 │  │  │  ├─ UnitView.svelte       # thân trang dùng chung cho mọi bài
-│  │  │  ├─ GrammarCard.svelte    # thẻ mẫu ngữ pháp + cách nối/lưu ý + ví dụ
+│  │  │  ├─ GrammarCard.svelte    # thẻ mẫu ngữ pháp + TTS + ví dụ
+│  │  │  ├─ StudyControls.svelte  # trạng thái học, bookmark, lịch ôn
+│  │  │  ├─ QuizPage.svelte       # luyện tập 20 câu + kết quả + xem lại
+│  │  │  ├─ ProgressPage.svelte   # tiến độ, lịch ôn, lịch sử quiz, xuất/nhập
 │  │  │  └─ SearchDialog.svelte   # tìm kiếm toàn cục + điều hướng cross-unit
 │  │  ├─ data/
 │  │  │  ├─ load.ts               # loadUnit() fetch static/data/unitXX.json
 │  │  │  ├─ catalog.generated.ts  # metadata nhỏ + DATA_VERSION
 │  │  │  └─ meta.ts               # thông tin bộ sách / phần
+│  │  ├─ server/unit-data.ts      # đọc unitXX.json lúc build để prerender
+│  │  ├─ seo.ts                   # URL chuẩn, schema.org WebSite/WebPage/Quiz/Breadcrumb
+│  │  ├─ speech.svelte.ts         # trạng thái đọc tiếng Nhật (chỉ phía trình duyệt)
+│  │  ├─ study.ts, study.svelte.ts # tiến độ, bookmark, lịch ôn, lịch sử quiz (localStorage)
 │  │  ├─ state.svelte.ts          # theme, cỡ chữ, drawer, search, pending target
 │  │  ├─ nav.ts                   # unitHref() tôn trọng base path
 │  │  └─ types.ts, utils.ts
 │  └─ routes/
-│     ├─ +layout.svelte           # shell, sidebar/drawer, shortcut, progress
+│     ├─ +layout.svelte           # shell, sidebar/drawer, skip link, SW, thông báo route
 │     ├─ +layout.ts               # prerender + trailingSlash
-│     ├─ +page.svelte             # Bài 01 tại /
-│     └─ bai/[unit]/              # Bài 02–26, prerender từ AVAILABLE_UNITS
+│     ├─ +page.svelte / +page.server.ts # Bài 01 tại /
+│     ├─ bai/[unit]/              # Bài 02–26, prerender từ AVAILABLE_UNITS
+│     ├─ bai/[unit]/luyen-tap/    # luyện tập 20 câu cho từng bài
+│     ├─ tien-do/                 # tiến độ học
+│     ├─ sitemap.xml/+server.ts   # sitemap prerender
+│     └─ robots.txt/+server.ts    # robots + trỏ sitemap
 └─ vite.config.ts
 ```
 
 ## Tính năng
 
 - **Đa bài**: `/` là Bài 01, các bài còn lại ở `/bai/02/` … `/bai/26/`; sidebar/drawer hiển thị cả 26 bài, nhóm theo 3 phần của sách.
-- **Tải dữ liệu theo bài**: HTML shell không chứa nội dung ngữ pháp; mở bài nào tải đúng `unitXX.json` bài đó. Skeleton hiển thị trong lúc tải.
+- **Nội dung prerender + SEO**: HTML tĩnh của mỗi bài đã chứa đủ mẫu ngữ pháp và ví dụ; mỗi trang có title/description/canonical/OG/Twitter riêng, JSON-LD schema.org (`WebSite`, `WebPage`/`LearningResource`/`Quiz`, `BreadcrumbList`), ảnh chia sẻ 1200×630; có `sitemap.xml` và `robots.txt`.
+- **PWA & ngoại tuyến**: `manifest.webmanifest`, bộ icon (192/512/maskable/apple-touch/favicon) và service worker cache vỏ ứng dụng, trang đã mở, dữ liệu bài học và asset tĩnh; vẫn tải mạng trước cho trang/dữ liệu để cập nhật nội dung mới.
+- **Đọc tiếng Nhật (TTS)**: nút đọc từng mẫu ngữ pháp và từng ví dụ bằng Web Speech API (giọng `ja-JP`), có trạng thái đang đọc/dừng; ẩn nút nếu trình duyệt không hỗ trợ.
 - **Tìm kiếm toàn cục**: MiniSearch trên 141 mẫu; chỉ tải `search-index.json` khi mở dialog; chuẩn hóa tiếng Việt không dấu; tìm theo mẫu, nghĩa, cách nối, lưu ý và ví dụ.
 - **Thẻ ngữ pháp rõ ràng**: mỗi mẫu một thẻ `GrammarCard` gồm mẫu ngữ pháp, nghĩa, hộp **Cách nối**, hộp **Lưu ý**, ví dụ đánh số ①②③ kèm bản dịch.
+- **Học & luyện tập**: đánh dấu Đã nắm/Đang học/Học lại, bookmark, lịch ôn nhẹ 1·3·7·14 ngày, luyện đề 20 câu và lịch sử quiz theo bài, xuất/nhập JSON — lưu cục bộ trong trình duyệt.
 - **Đọc dễ**: tăng/giảm cỡ chữ, sáng/tối, lưu lựa chọn trong trình duyệt.
+- **Tiếp cận**: skip link, drawer có focus trap/ARIA và trả focus, thông báo chuyển trang cho trình đọc màn hình, thông báo kết quả quiz, tôn trọng `prefers-reduced-motion`.
 - **Deep-link**: `#pattern-N` mở đúng mẫu ngữ pháp khi tải trang.
 - **Responsive** 320px → desktop, drawer mobile.
 - **Phong cách “sổ tay ngữ pháp”**: tông xanh lá Shinkanzen, nền giấy nhẹ, thẻ mẫu đánh số kiểu sổ tay, serif tiếng Nhật cho mẫu và ví dụ.
@@ -169,6 +191,6 @@ Cần đặt **Settings → Pages → Source = GitHub Actions** trong repo. Sau 
 
 ## Kiểm tra nhanh
 
-- `npm run build` prerender đủ `/`, `/bai/02/` … `/bai/26/` và `404.html`.
+- `npm run build` prerender đủ `/`, `/bai/02/` … `/bai/26/`, `/bai/XX/luyen-tap/`, `/tien-do/`, `404.html`, `sitemap.xml`, `robots.txt`; HTML bài học chứa sẵn nội dung mẫu và JSON-LD.
 - `npm run validate:data` xác nhận 26 bài / 141 mẫu / 423 ví dụ và đủ các trường bắt buộc.
-- Build với `BASE_PATH=/Shinkanzen-N2-Bunpou` cho asset và link tương đối đúng dưới base path.
+- Build với `BASE_PATH=/Shinkanzen-N2-Bunpou` cho asset và link tương đối đúng dưới base path; canonical/OG/sitemap luôn dùng URL production `https://mirylll.github.io/Shinkanzen-N2-Bunpou/…`.

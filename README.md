@@ -54,9 +54,13 @@ Website tra cứu / học ngữ pháp JLPT N2 theo bộ sách **新完全マス�
 | `data/roadmap.md` | Bảng lộ trình 26 bài, phạm vi mẫu ngữ pháp và chuyên đề |
 | `data/README.md` | Hướng dẫn định dạng một file bài |
 | `mockup/` | Website SvelteKit — nguồn chính của giao diện |
-| `mockup/static/data/unitXX.json` | Dữ liệu từng bài (sinh tự động, web tải khi mở bài) |
+| `mockup/static/data/unitXX.json` | Dữ liệu từng bài (sinh tự động; dùng lúc build để prerender và tải khi cần) |
 | `mockup/static/data/search-index.json` | Chỉ mục tìm kiếm (sinh tự động, chỉ tải khi mở tìm kiếm) |
+| `mockup/static/og/`, `mockup/static/icons/` | Ảnh chia sẻ OG và bộ icon PWA |
+| `mockup/static/manifest.webmanifest`, `mockup/static/sw.js` | Manifest PWA và service worker |
 | `mockup/src/lib/data/catalog.generated.ts` | Metadata nhỏ: lộ trình, bài đã có, phiên bản dữ liệu |
+| `mockup/src/lib/seo.ts`, `mockup/src/lib/components/Seo.svelte` | Metadata SEO, canonical, Open Graph/Twitter, JSON-LD |
+| `mockup/src/routes/sitemap.xml/`, `mockup/src/routes/robots.txt/` | Sitemap và robots prerender |
 | `.github/workflows/deploy.yml` | Export + validate + build `mockup/` và deploy GitHub Pages |
 
 ## Cập nhật dữ liệu
@@ -78,8 +82,12 @@ Website tra cứu / học ngữ pháp JLPT N2 theo bộ sách **新完全マス�
 
 ## Tính năng
 
-- **Đủ 26 bài** với route riêng: `/` là Bài 01, các bài còn lại ở `/bai/02/` … `/bai/26/`.
-- **Dữ liệu tải theo bài**: HTML chỉ là khung giao diện + skeleton; khi mở bài mới tải đúng `unitXX.json`, không nhúng toàn bộ 141 mẫu vào index.
+- **Đủ 26 bài** với route riêng: `/` là Bài 01, các bài còn lại ở `/bai/02/` … `/bai/26/`; mỗi bài có trang học và trang luyện tập 20 câu `/bai/XX/luyen-tap/`.
+- **Nội dung prerender + SEO**: HTML tĩnh của mỗi bài chứa sẵn mẫu ngữ pháp và ví dụ (đọc `unitXX.json` lúc build); mỗi trang có title/description/canonical/OG/Twitter, JSON-LD schema.org, ảnh chia sẻ 1200×630; `sitemap.xml` + `robots.txt`.
+- **PWA & ngoại tuyến**: manifest, bộ icon, service worker cache vỏ ứng dụng/trang/dữ liệu/asset (network-first cho trang và dữ liệu để luôn nhận nội dung mới khi online).
+- **Đọc tiếng Nhật (TTS)**: Web Speech API giọng `ja-JP` cho mẫu ngữ pháp và ví dụ, có nút dừng/đang đọc.
+- **Học & tiến độ**: đánh dấu Đã nắm/Đang học/Học lại, bookmark, lịch ôn 1·3·7·14 ngày, lịch sử quiz theo bài, xuất/nhập JSON tại `/tien-do/` — lưu trong `localStorage`, không cần tài khoản.
+- **Tiếp cận**: skip link, focus trap + ARIA cho drawer, thông báo chuyển trang/kết quả quiz cho trình đọc màn hình, tôn trọng `prefers-reduced-motion`.
 - **Tìm kiếm toàn cục**: MiniSearch trên 141 mẫu, tải `search-index.json` khi mở dialog; tìm tiếng Việt không dấu, mẫu ngữ pháp, nghĩa, cách nối, lưu ý và ví dụ.
 - **Điều hướng nhanh**: sidebar/drawer nhóm theo 3 phần của sách, deep-link `#pattern-N` mở đúng mẫu.
 - **Tiện ích đọc**: tăng/giảm cỡ chữ, Dark / Light mode — lưu lựa chọn trong trình duyệt.

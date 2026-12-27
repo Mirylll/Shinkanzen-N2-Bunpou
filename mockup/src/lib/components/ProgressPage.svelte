@@ -45,6 +45,33 @@
     unitHref,
   } from '$lib/nav';
   import type { GrammarPattern, Unit } from '$lib/types';
+  import {
+    breadcrumbNode,
+    canonicalUrl,
+    jsonLdGraph,
+    webPageNode,
+    websiteNode,
+  } from '$lib/seo';
+  import Seo from './Seo.svelte';
+
+  const PROGRESS_PATH = '/tien-do/';
+  const progressTitle = 'Tiến độ học của bạn | Ngữ pháp JLPT N2 · Shinkanzen N2';
+  const progressDescription =
+    'Theo dõi tiến độ học ngữ pháp JLPT N2: mẫu đã nắm, bookmark, lịch ôn nhẹ, lịch sử luyện tập và sao lưu dữ liệu học tập trên trình duyệt.';
+  const progressBreadcrumbId = `${canonicalUrl(PROGRESS_PATH)}#breadcrumb`;
+  const progressJsonLd = jsonLdGraph([
+    websiteNode(),
+    webPageNode({
+      path: PROGRESS_PATH,
+      title: progressTitle,
+      description: progressDescription,
+      breadcrumbId: progressBreadcrumbId,
+    }),
+    breadcrumbNode(PROGRESS_PATH, [
+      { name: 'Trang chủ', path: '/' },
+      { name: 'Tiến độ học', path: PROGRESS_PATH },
+    ]),
+  ]);
 
   const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit',
@@ -218,13 +245,13 @@
   }
 </script>
 
-<svelte:head>
-  <title>Tiến độ học — Shinkanzen N2</title>
-  <meta
-    name="description"
-    content="Theo dõi tiến độ học ngữ pháp JLPT N2: mẫu đã nắm, bookmark, lịch ôn nhẹ, lịch sử luyện tập và sao lưu dữ liệu học tập."
-  />
-</svelte:head>
+<Seo
+  title={progressTitle}
+  description={progressDescription}
+  path={PROGRESS_PATH}
+  type="article"
+  jsonLd={progressJsonLd}
+/>
 
 <div class="progress-page">
   <header class="progress-hero">

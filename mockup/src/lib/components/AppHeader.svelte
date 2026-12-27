@@ -5,12 +5,14 @@
 
   let {
     theme,
+    menuOpen = false,
     onOpenSearch,
     onPrefetchSearch,
     onOpenMenu,
     onToggleTheme,
   }: {
     theme: 'light' | 'dark';
+    menuOpen?: boolean;
     onOpenSearch: () => void;
     onPrefetchSearch?: () => void;
     onOpenMenu: () => void;
@@ -24,8 +26,10 @@
   <div class="mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-3 sm:gap-3 sm:px-5 lg:px-7">
     <button
       type="button"
-      class="icon-btn px-0 lg:hidden"
+      class="icon-btn drawer-trigger px-0 lg:hidden"
       aria-label="Mở lộ trình bài học"
+      aria-expanded={menuOpen}
+      aria-controls="mobile-drawer"
       onclick={onOpenMenu}
     >
       <Menu size={18} strokeWidth={2} />

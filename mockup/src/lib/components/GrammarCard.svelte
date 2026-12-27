@@ -6,10 +6,11 @@
     ListChecks,
     TriangleExclamationPoint,
   } from '@lucide/svelte';
-  import type { GrammarPattern } from '$lib/types';
-  import { parseInline } from '$lib/utils';
+  import type { GrammarExample, GrammarPattern } from '$lib/types';
+  import { parseInline, stripMarkdown } from '$lib/utils';
   import FuriganaText from '$lib/components/FuriganaText.svelte';
   import StudyControls from '$lib/components/StudyControls.svelte';
+  import SpeakButton from '$lib/components/SpeakButton.svelte';
 
   let {
     unitNo,
@@ -24,6 +25,18 @@
   } = $props();
 
   const displayNo = $derived(String(pattern.no).padStart(2, '0'));
+  const patternSpeechText = $derived(
+    stripMarkdown(pattern.pattern).replace(/[〜～~]/g, '').trim()
+  );
+
+  function exampleSpeechText(example: GrammarExample): string {
+    if (example.furigana?.length) {
+      return example.furigana.map((segment) => segment.text).join('');
+    }
+    return parseInline(example.ja)
+      .map((segment) => segment.text)
+      .join('');
+  }
 </script>
 
 <div class="reveal" style={`--i: ${Math.min(index, 9)}`}>
@@ -36,9 +49,16 @@
     <div class="card-top">
       <div class="flex min-w-0 items-start gap-3">
         <span class="pattern-no">{displayNo}</span>
-        <h3 id={`pattern-title-${pattern.no}`} class="pattern-title min-w-0" lang="ja">
-          {pattern.pattern}
-        </h3>
+        <div class="flex min-w-0 flex-1 items-start gap-2">
+          <h3 id={`pattern-title-${pattern.no}`} class="pattern-title min-w-0 flex-1" lang="ja">
+            {pattern.pattern}
+          </h3>
+          <SpeakButton
+            text={patternSpeechText}
+            speechKey={`pattern-${unitNo}-${pattern.no}`}
+            label={`mẫu ${pattern.no}`}
+          />
+        </div>
       </div>
       {#if pattern.tag}
         <span class="flex flex-wrap items-center gap-1.5">
@@ -92,6 +112,11 @@
                   </p>
                 {/if}
               </div>
+              <SpeakButton
+                text={exampleSpeechText(ex)}
+                speechKey={`example-${unitNo}-${pattern.no}-${ei}`}
+                label={`ví dụ ${ei + 1}`}
+              />
             </li>
           {/each}
         </ol>

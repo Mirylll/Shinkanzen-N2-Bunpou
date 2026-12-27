@@ -1560,13 +1560,13 @@ html[data-theme='dark'] .hero-grid {
     transform 0.16s ease;
 }
 
-.quiz-option:hover:not(:disabled) {
+.quiz-option:hover:not([aria-disabled='true']) {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
   background: color-mix(in srgb, var(--accent-soft) 22%, var(--surface));
   transform: translateY(-1px);
 }
 
-.quiz-option:disabled {
+.quiz-option[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -3301,4 +3301,81 @@ html[data-theme='dark'] .hero-grid {
   }
 }
 
+}
+
+/* ---------- skip link, TTS & accessibility enhancements ---------- */
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 90;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-180%);
+  transition: transform 0.16s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tts-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--ink-3);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.tts-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
+  color: var(--accent-deep);
+}
+
+.tts-btn.is-speaking {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  animation: tts-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tts-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 34%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+.example-item > .tts-btn,
+.card-top .tts-btn {
+  margin-top: 0.12rem;
+}
+
+@media (max-width: 640px) {
+  .tts-btn {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
 }

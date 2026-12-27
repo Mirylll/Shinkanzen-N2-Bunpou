@@ -4,4 +4,4 @@
   let { data } = $props();
 </script>
 
-<UnitPage unitNo={data.unitNo} />
+<UnitPage unitNo={data.unitNo} initialUnit={data.unit} />

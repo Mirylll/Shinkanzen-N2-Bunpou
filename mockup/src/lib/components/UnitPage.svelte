@@ -4,32 +4,103 @@
   import { loadUnit } from '$lib/data/load';
   import { ROADMAP } from '$lib/data/catalog.generated';
   import { unitHref } from '$lib/nav';
+  import {
+    breadcrumbNode,
+    canonicalUrl,
+    jsonLdGraph,
+    learningResourceNode,
+    webPageNode,
+    websiteNode,
+  } from '$lib/seo';
+  import Seo from './Seo.svelte';
   import UnitView from './UnitView.svelte';
 
-  let { unitNo }: { unitNo: string } = $props();
+  let {
+    unitNo,
+    initialUnit = null,
+  }: {
+    unitNo: string;
+    initialUnit?: Unit | null;
+  } = $props();
 
-  let unit = $state.raw<Unit | null>(null);
-  let loading = $state(true);
+  let fetchedUnit = $state.raw<Unit | null>(null);
   let failed = $state(false);
+  let loading = $state(true);
   let attempt = $state(0);
 
   const meta = $derived.by(() => {
     const row = ROADMAP.find((r) => r.no === unitNo);
-    return { vi: row?.nameVi ?? `Bài ${unitNo}`, ja: row?.nameJa ?? '' };
+    return {
+      vi: row?.nameVi ?? `Bài ${unitNo}`,
+      ja: row?.nameJa ?? '',
+      part: row?.part ?? '',
+      count: row?.count ?? 0,
+    };
   });
+
+  const unit = $derived(
+    attempt === 0 && initialUnit?.no === unitNo ? initialUnit : fetchedUnit
+  );
+
+  const path = $derived(unitNo === '01' ? '/' : `/bai/${unitNo}/`);
+  const pageTitle = $derived(`Bài ${unitNo} — ${meta.vi} | Ngữ pháp JLPT N2 · Shinkanzen N2`);
+  const patternCount = $derived(unit?.patterns.length ?? meta.count);
+  const exampleCount = $derived(
+    unit ? unit.patterns.reduce((total, pattern) => total + pattern.examples.length, 0) : 0
+  );
+  const description = $derived(
+    `Bài ${unitNo} ${meta.vi} (${meta.ja}): ${patternCount} mẫu ngữ pháp JLPT N2 kèm nghĩa, cách nối, lưu ý${exampleCount ? ` và ${exampleCount} ví dụ` : ' và ví dụ'} minh hoạ. Học và luyện tập trên Shinkanzen N2 Bunpou.`
+  );
+  const breadcrumbId = $derived(`${canonicalUrl(path)}#breadcrumb`);
+  const jsonLd = $derived(
+    jsonLdGraph([
+      websiteNode(),
+      webPageNode({
+        path,
+        title: pageTitle,
+        description,
+        breadcrumbId,
+      }),
+      breadcrumbNode(
+        path,
+        unitNo === '01'
+          ? [{ name: 'Trang chủ', path: '/' }]
+          : [
+              { name: 'Trang chủ', path: '/' },
+              { name: `Bài ${unitNo} — ${meta.vi}`, path },
+            ]
+      ),
+      learningResourceNode({
+        path,
+        name: `Bài ${unitNo} — ${meta.vi}`,
+        description,
+        position: Number(unitNo),
+        section: meta.part ? `Phần ${meta.part}` : undefined,
+        breadcrumbId,
+      }),
+    ])
+  );
 
   $effect(() => {
     const no = unitNo;
-    void attempt;
+    const preset = initialUnit;
+    const tries = attempt;
+    if (tries === 0 && preset?.no === no) {
+      fetchedUnit = null;
+      failed = false;
+      loading = false;
+      return;
+    }
+
     let cancelled = false;
     loading = true;
     failed = false;
-    unit = null;
+    fetchedUnit = null;
 
     loadUnit(fetch, no)
       .then((loaded) => {
         if (cancelled) return;
-        if (loaded) unit = loaded;
+        if (loaded) fetchedUnit = loaded;
         else failed = true;
       })
       .catch(() => {
@@ -49,9 +120,13 @@
   }
 </script>
 
-<svelte:head>
-  <title>Shinkanzen N2 · Bài {unitNo} — {meta.vi}</title>
-</svelte:head>
+<Seo
+  title={pageTitle}
+  description={description}
+  path={path}
+  type="article"
+  jsonLd={jsonLd}
+/>
 
 {#if unit}
   <UnitView {unit} />

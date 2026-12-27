@@ -8,6 +8,8 @@
     RotateCcw,
     Trophy,
   } from '@lucide/svelte';
+  import { tick } from 'svelte';
+  import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { GrammarPattern, Unit } from '$lib/types';
@@ -26,13 +28,28 @@
   } from '$lib/study';
   import { recordQuizResult, study } from '$lib/study.svelte';
   import {
+    breadcrumbNode,
+    canonicalUrl,
+    jsonLdGraph,
+    quizNode,
+    webPageNode,
+    websiteNode,
+  } from '$lib/seo';
+  import Seo from './Seo.svelte';
+  import {
     buildQuiz,
     optionExplanation,
     quizKindLabel,
     type QuizQuestion,
   } from '$lib/quiz';
 
-  let { unitNo }: { unitNo: string } = $props();
+  let {
+    unitNo,
+    initialUnit = null,
+  }: {
+    unitNo: string;
+    initialUnit?: Unit | null;
+  } = $props();
 
   const letters = ['A', 'B', 'C', 'D'];
 
@@ -54,9 +71,48 @@
     return { vi: row?.nameVi ?? `Bài ${unitNo}`, ja: row?.nameJa ?? '' };
   });
 
+  const quizPath = $derived(`/bai/${unitNo}/luyen-tap/`);
+  const quizTitle = $derived(`Luyện tập JLPT N2 Bài ${unitNo} — ${meta.vi} | Shinkanzen N2`);
+  const quizDescription = $derived(
+    `20 câu bài tập trắc nghiệm JLPT N2 cho Bài ${unitNo} — ${meta.vi}: chọn đáp án, xem giải thích từng lựa chọn và ôn lại các mẫu làm sai.`
+  );
+  const quizBreadcrumbId = $derived(`${canonicalUrl(quizPath)}#breadcrumb`);
+  const quizJsonLd = $derived(
+    jsonLdGraph([
+      websiteNode(),
+      webPageNode({
+        path: quizPath,
+        title: quizTitle,
+        description: quizDescription,
+        breadcrumbId: quizBreadcrumbId,
+      }),
+      breadcrumbNode(
+        quizPath,
+        unitNo === '01'
+          ? [
+              { name: 'Trang chủ', path: '/' },
+              { name: 'Luyện tập', path: quizPath },
+            ]
+          : [
+              { name: 'Trang chủ', path: '/' },
+              { name: `Bài ${unitNo} — ${meta.vi}`, path: `/bai/${unitNo}/` },
+              { name: 'Luyện tập', path: quizPath },
+            ]
+      ),
+      quizNode({
+        path: quizPath,
+        name: `Luyện tập JLPT N2 — Bài ${unitNo} ${meta.vi}`,
+        description: quizDescription,
+        unitNo,
+      }),
+    ])
+  );
+
   const requestedFocus = $derived.by(() => {
+    // `url.searchParams` không được đọc lúc prerender (và unit chỉ có ở client).
+    if (!browser || !unit) return [];
     const raw = page.url.searchParams.get('mau');
-    if (!raw || !unit) return [];
+    if (!raw) return [];
     const valid = new Set(unit.patterns.map((pattern) => pattern.no));
     const unique = new Set<string>();
     for (const part of raw.split(',')) {
@@ -120,7 +176,8 @@
 
   $effect(() => {
     const no = unitNo;
-    void loadAttempt;
+    const preset = initialUnit;
+    const tries = loadAttempt;
     let cancelled = false;
     loading = true;
     failed = false;
@@ -129,6 +186,12 @@
     phase = 'quiz';
     recorded = false;
     finishedRecordId = null;
+
+    if (tries === 0 && preset?.no === no) {
+      unit = preset;
+      loading = false;
+      return;
+    }
 
     loadUnit(fetch, no)
       .then((loaded) => {
@@ -179,6 +242,13 @@
     });
   }
 
+  async function focusHeading(id: string) {
+    await tick();
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.focus({ preventScroll: true });
+    });
+  }
+
   function choose(no: string) {
     if (!current || answers[index] !== null) return;
     answers = answers.map((value, answerIndex) => (answerIndex === index ? no : value));
@@ -209,27 +279,32 @@
     );
   }
 
-  function next() {
+  async function next() {
     if (!current || answers[index] === null) return;
     if (index + 1 >= quiz.length) {
       phase = 'result';
       persistResult();
+      scrollTop();
+      await focusHeading('quiz-result-title');
     } else {
       index += 1;
+      scrollTop();
+      await focusHeading('quiz-question-title');
     }
-    scrollTop();
   }
 
-  function restart() {
+  async function restart() {
     recorded = false;
     finishedRecordId = null;
     attempt += 1;
     scrollTop();
+    await focusHeading('quiz-question-title');
   }
 
-  function startReview() {
+  async function startReview() {
     phase = 'review';
     scrollTop();
+    await focusHeading('quiz-review-title');
   }
 
   async function retryWrong() {
@@ -238,7 +313,7 @@
     const targetMau = wrongPatternNos.join(',');
     const currentMau = page.url.searchParams.get('mau') ?? '';
     if (isFocusMode && targetMau === currentMau) {
-      restart();
+      await restart();
       return;
     }
     await goto(target);
@@ -255,19 +330,53 @@
   }
 </script>
 
-<svelte:head>
-  <title>Luyện tập JLPT · Bài {unitNo} — Shinkanzen N2</title>
-  <meta
-    name="description"
-    content={`20 câu bài tập JLPT N2 cho Bài ${unitNo} — ${meta.vi}: chọn đáp án, xem giải thích từng lựa chọn và review lại bài làm.`}
-  />
-</svelte:head>
+<Seo
+  title={quizTitle}
+  description={quizDescription}
+  path={quizPath}
+  type="article"
+  jsonLd={quizJsonLd}
+/>
 
 <div id="quiz-top" class="quiz-shell">
+  <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {#if phase === 'result'}
+      Hoàn thành bài luyện tập: {correctCount}/{quiz.length} câu đúng, {percent}%.
+    {:else if phase === 'review'}
+      Đang xem lại bài làm: {correctCount}/{quiz.length} câu đúng.
+    {/if}
+  </div>
   <a href={unitHref(unitNo)} class="quiz-back">
     <ArrowLeft size={15} strokeWidth={2.2} />
     Về Bài {unitNo}
   </a>
+
+  {#if !failed}
+    <header class="quiz-header">
+      <p class="quiz-kicker">
+        JLPT N2 · {isFocusMode ? 'Ôn lại mẫu sai' : 'Luyện tập'} · Bài {unitNo}
+      </p>
+      <h1 class="quiz-title">{isFocusMode ? 'Luyện lại mẫu sai' : 'Luyện tập ngữ pháp'}</h1>
+      <p class="quiz-subtitle">
+        {meta.vi}
+        <span class="quiz-subtitle-ja" lang="ja">{meta.ja}</span>
+      </p>
+      {#if latestRecord || bestFull}
+        <p class="quiz-history-line">
+          {#if latestRecord}
+            Lần gần nhất: <b>{latestRecord.correct}/{latestRecord.total}</b>
+          {/if}
+          {#if latestRecord && bestFull}
+            <span aria-hidden="true">·</span>
+          {/if}
+          {#if bestFull}
+            Tốt nhất (đề đầy đủ): <b>{bestFull.correct}/{bestFull.total}</b>
+            ({quizPercent(bestFull)}%)
+          {/if}
+        </p>
+      {/if}
+    </header>
+  {/if}
 
   {#if failed}
     <section class="quiz-card quiz-state" aria-labelledby="quiz-error-title">
@@ -299,31 +408,6 @@
       </section>
     </div>
   {:else if phase === 'quiz' && current}
-    <header class="quiz-header">
-      <p class="quiz-kicker">
-        JLPT N2 · {isFocusMode ? 'Ôn lại mẫu sai' : 'Luyện tập'} · Bài {unitNo}
-      </p>
-      <h1 class="quiz-title">{isFocusMode ? 'Luyện lại mẫu sai' : 'Luyện tập ngữ pháp'}</h1>
-      <p class="quiz-subtitle">
-        {meta.vi}
-        <span class="quiz-subtitle-ja" lang="ja">{meta.ja}</span>
-      </p>
-      {#if latestRecord || bestFull}
-        <p class="quiz-history-line">
-          {#if latestRecord}
-            Lần gần nhất: <b>{latestRecord.correct}/{latestRecord.total}</b>
-          {/if}
-          {#if latestRecord && bestFull}
-            <span aria-hidden="true">·</span>
-          {/if}
-          {#if bestFull}
-            Tốt nhất (đề đầy đủ): <b>{bestFull.correct}/{bestFull.total}</b>
-            ({quizPercent(bestFull)}%)
-          {/if}
-        </p>
-      {/if}
-    </header>
-
     {#if isFocusMode}
       <div class="quiz-focus-banner">
         <div class="min-w-0">
@@ -357,7 +441,7 @@
         <div class="quiz-progress-fill" style={`width: ${progress}%`}></div>
       </div>
 
-      <h2 id="quiz-question-title" class="quiz-prompt">
+      <h2 id="quiz-question-title" class="quiz-prompt" tabindex="-1">
         {#if current.kind === 'cloze'}
           <span lang="ja">
             {#each current.prompt.split('____') as part, partIndex}
@@ -383,7 +467,7 @@
           <button
             type="button"
             class="quiz-option {optionState}"
-            disabled={answered}
+            aria-disabled={answered}
             aria-pressed={isChosen}
             onclick={() => choose(option.no)}
           >
@@ -465,7 +549,9 @@
       <p class="quiz-kicker">
         Hoàn thành · Bài {unitNo}{isFocusMode ? ' · Ôn mẫu sai' : ''}
       </p>
-      <h1 class="quiz-result-score">{correctCount}<span>/{quiz.length}</span></h1>
+      <h1 id="quiz-result-title" class="quiz-result-score" tabindex="-1">
+        {correctCount}<span>/{quiz.length}</span>
+      </h1>
       <p class="quiz-result-label">câu trả lời đúng · {percent}%</p>
       <p class="quiz-result-message">{resultMessage}</p>
 
@@ -534,7 +620,9 @@
       <header class="quiz-review-head">
         <div>
           <p class="quiz-kicker">Xem lại bài làm · Bài {unitNo}</p>
-          <h1 class="quiz-review-title">{correctCount}/{quiz.length} câu đúng</h1>
+          <h1 id="quiz-review-title" class="quiz-review-title" tabindex="-1">
+            {correctCount}/{quiz.length} câu đúng
+          </h1>
           <p class="quiz-review-sub">{meta.vi} · {percent}%</p>
         </div>
         <div class="quiz-review-actions">
